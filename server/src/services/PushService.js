@@ -95,7 +95,14 @@ async function notifyAppointment(kind, { barberUserId, title, body, url }) {
       return s.prefs.onlyMine ? own : own || seesAll.has(String(s.user));
     });
 
-    await Promise.all(wanted.map((s) => deliver(s, { title, body, url, tag: `${kind}-${Date.now()}` })));
+    const results = await Promise.all(wanted.map((s) => deliver(s, { title, body, url, tag: `${kind}-${Date.now()}` })));
+    logger.info('[push] appointment notification', {
+      kind,
+      staffWhoSeeAll: seesAll.size,
+      devices: subscriptions.length,
+      sending: wanted.length,
+      delivered: results.filter(Boolean).length,
+    });
   } catch (err) {
     logger.warn('[push] appointment notification skipped', { kind, error: err.message });
   }
