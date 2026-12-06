@@ -1,6 +1,6 @@
 const express = require('express');
 const validate = require('../middlewares/validate');
-const { authenticate, authorize } = require('../middlewares/auth');
+const { authenticate, authorize, requireStaff } = require('../middlewares/auth');
 const { PERMISSIONS } = require('../config/constants');
 
 const appointmentController = require('../controllers/appointmentController');
@@ -23,6 +23,7 @@ const backupController = require('../controllers/backupController');
 const reportController = require('../controllers/reportController');
 const reviewController = require('../controllers/reviewController');
 const whatsappController = require('../controllers/whatsappController');
+const pushController = require('../controllers/pushController');
 
 const { customerApprovalSchema } = require('../validators/authValidators');
 const { walkInSchema, statusChangeSchema, paymentStatusSchema } = require('../validators/appointmentValidators');
@@ -47,6 +48,7 @@ const {
   sendAppointmentMessageSchema,
   staffBroadcastSchema,
 } = require('../validators/whatsappValidators');
+const { saveSubscriptionSchema, endpointQuerySchema, endpointBodySchema } = require('../validators/pushValidators');
 
 const router = express.Router();
 
@@ -242,6 +244,13 @@ router.post(
 router.get('/whatsapp/media/:id', authorize(P.WHATSAPP_INBOX), whatsappController.downloadMedia);
 router.get('/whatsapp/broadcasts', authorize(P.STAFF_BROADCAST), whatsappController.listBroadcasts);
 router.post('/whatsapp/broadcasts', authorize(P.STAFF_BROADCAST), validate(staffBroadcastSchema), whatsappController.createBroadcast);
+
+// Phone notifications: every staff member manages the devices they own.
+router.get('/push/config', requireStaff, pushController.config);
+router.get('/push/subscription', requireStaff, validate(endpointQuerySchema), pushController.current);
+router.post('/push/subscription', requireStaff, validate(saveSubscriptionSchema), pushController.save);
+router.delete('/push/subscription', requireStaff, validate(endpointBodySchema), pushController.remove);
+router.post('/push/test', requireStaff, pushController.test);
 
 router.get('/notifications', authorize(P.NOTIFICATIONS_MANAGE), notificationController.listForAdmin);
 router.patch('/notifications/:id/read', authorize(P.NOTIFICATIONS_MANAGE), notificationController.markRead);

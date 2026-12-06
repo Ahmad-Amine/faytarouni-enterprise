@@ -64,4 +64,11 @@ function requireRole(...roleNames) {
   };
 }
 
-module.exports = { authenticate, optionalAuthenticate, authorize, requireRole };
+// Any role except customer, for things every staff member may do for themselves.
+function requireStaff(req, res, next) {
+  if (!req.user) return next(ApiError.unauthorized());
+  if (!req.user.role?.name || req.user.role.name === 'customer') return next(ApiError.forbidden());
+  next();
+}
+
+module.exports = { authenticate, optionalAuthenticate, authorize, requireRole, requireStaff };

@@ -22,6 +22,7 @@ const mimeTypes = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -136,7 +137,9 @@ const server = http.createServer((req, res) => {
   const filePath = safeStaticPath(url);
   if (!filePath || filePath === path.resolve(distDir)) return sendIndex(res);
   const immutable = filePath.includes(`${path.sep}assets${path.sep}`);
-  return sendFile(req, res, filePath, { immutable });
+  // Browsers must always fetch the newest service worker.
+  const noCache = path.basename(filePath) === 'sw.js';
+  return sendFile(req, res, filePath, { immutable, noCache });
 });
 
 // Proxy Socket.IO/WebSocket upgrades through the same frontend origin.

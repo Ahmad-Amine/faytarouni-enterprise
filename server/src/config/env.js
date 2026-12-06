@@ -78,6 +78,13 @@ module.exports = {
     broadcastLanguage: process.env.WHATSAPP_BROADCAST_LANGUAGE || 'en',
   },
 
+  // Optional: phone notifications stay off until all three are set.
+  push: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || '',
+    privateKey: process.env.VAPID_PRIVATE_KEY || '',
+    subject: process.env.VAPID_SUBJECT || '',
+  },
+
   rateLimit: {
     windowMinutes: Number(process.env.RATE_LIMIT_WINDOW_MINUTES || 15),
     max: Number(process.env.RATE_LIMIT_MAX || 300),

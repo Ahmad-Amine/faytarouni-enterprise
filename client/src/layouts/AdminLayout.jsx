@@ -34,6 +34,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/admin/whatsapp', label: 'WhatsApp Inbox', permission: PERMISSIONS.WHATSAPP_INBOX },
       { to: '/admin/staff-broadcast', label: 'Staff Broadcast', permission: PERMISSIONS.STAFF_BROADCAST },
+      { to: '/admin/phone-notifications', label: 'Phone Notifications' },
     ],
   },
   {

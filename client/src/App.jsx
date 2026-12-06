@@ -51,6 +51,7 @@ import WhatsAppInbox from './pages/admin/WhatsAppInbox';
 import StaffBroadcast from './pages/admin/StaffBroadcast';
 import AuditLogs from './pages/admin/AuditLogs';
 import Backups from './pages/admin/Backups';
+import PhoneNotifications from './pages/admin/PhoneNotifications';
 
 export default function App() {
   useAuthInitialize();
@@ -110,6 +111,7 @@ export default function App() {
           <Route path="whatsapp-templates" element={<RequirePermission permission={PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE}><WhatsAppTemplates /></RequirePermission>} />
           <Route path="audit-logs" element={<RequirePermission permission={PERMISSIONS.AUDIT_LOGS_VIEW}><AuditLogs /></RequirePermission>} />
           <Route path="backups" element={<RequirePermission permission={PERMISSIONS.BACKUPS_MANAGE}><Backups /></RequirePermission>} />
+          <Route path="phone-notifications" element={<PhoneNotifications />} />
         </Route>
       </Routes>
       <ToastContainer />

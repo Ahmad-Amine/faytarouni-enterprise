@@ -289,5 +289,33 @@
       "title": "Contact us",
       "body": "For any question about this policy or your information, contact {{businessName}}:"
     }
+  },
+  "push": {
+    "title": "Phone Notifications",
+    "notConfigured": "Phone notifications are not set up on the server yet.",
+    "unsupported": "This browser cannot receive notifications. On Android use Chrome; on iPhone use Safari and add the site to the home screen.",
+    "iosInstall": "On iPhone, notifications only work from the home screen app. In Safari tap Share, then \"Add to Home Screen\", open the site from the new icon, log in and come back to this page.",
+    "offIntro": "Get a notification on this phone or computer when a customer books, cancels or moves an appointment, even when the website is closed.",
+    "blocked": "Notifications are blocked for this site. Allow them in the browser or phone settings, then try again.",
+    "turnOn": "Turn on notifications on this device",
+    "onIntro": "Notifications are on for this device. Choose what it should receive:",
+    "turnOff": "Turn off on this device",
+    "test": "Send a test notification",
+    "testSent": "Test sent to {{count}} device(s).",
+    "turnedOn": "Notifications are on for this device.",
+    "turnedOff": "Notifications are off for this device.",
+    "denied": "Notifications were not allowed. Allow them in the browser or phone settings, then try again.",
+    "failed": "Something went wrong. Please try again.",
+    "installTitle": "Install the website on your phone",
+    "installAndroid": "Android: open the website in Chrome, tap the three dots, then \"Install app\" or \"Add to Home screen\".",
+    "installIphone": "iPhone (iOS 16.4 or newer): open the website in Safari, tap Share, then \"Add to Home Screen\".",
+    "prefs": {
+      "newBooking": "New online booking",
+      "newBookingHint": "When a customer books on the website.",
+      "bookingChanged": "Booking canceled or moved",
+      "bookingChangedHint": "When a customer cancels or reschedules their own booking.",
+      "onlyMine": "Only my own appointments",
+      "onlyMineHint": "For barbers: only bookings made with you."
+    }
   }
 }

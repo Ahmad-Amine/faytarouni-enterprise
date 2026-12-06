@@ -63,6 +63,14 @@ export const adminNotificationService = {
   markAllRead: () => api.patch('/admin/notifications/read-all'),
 };
 
+export const adminPushService = {
+  config: () => api.get('/admin/push/config').then((r) => r.data.data),
+  current: (endpoint) => api.get('/admin/push/subscription', { params: { endpoint } }).then((r) => r.data.data),
+  save: (subscription, prefs) => api.post('/admin/push/subscription', { subscription, prefs }).then((r) => r.data.data),
+  remove: (endpoint) => api.delete('/admin/push/subscription', { data: { endpoint } }),
+  test: () => api.post('/admin/push/test').then((r) => r.data.data),
+};
+
 export const adminWhatsAppService = {
   status: () => api.get('/admin/whatsapp/status').then((r) => r.data.data),
   unread: () => api.get('/admin/whatsapp/unread').then((r) => r.data.data),

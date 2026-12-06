@@ -20,6 +20,12 @@ const queryClient = new QueryClient({
   },
 });
 
+// Registered on every page so phone notifications keep working after the app
+// is installed to the home screen.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

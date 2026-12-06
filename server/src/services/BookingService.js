@@ -14,6 +14,7 @@ const { APPOINTMENT_STATUS, APPOINTMENT_SOURCE, COUPON_TYPE } = require('../conf
 const notificationService = require('./NotificationService');
 const emailService = require('./EmailService');
 const whatsappService = require('./WhatsAppService');
+const pushService = require('./PushService');
 const defaultTemplates = require('../emails/defaultTemplates');
 const auditService = require('./AuditService');
 const { withBookingMutex } = require('../utils/bookingMutex');
@@ -268,6 +269,12 @@ async function createAppointment(input, actorUser = null) {
 
   // Staff entered walk-ins themselves, so only online bookings alert the shop.
   if (appointmentSource === APPOINTMENT_SOURCE.ONLINE) {
+    pushService.notifyAppointment('newBooking', {
+      barberUserId: barber.user,
+      title: 'New booking',
+      body: `${resolvedCustomerName} · ${formatCalendarDate(day)} at ${displayStartTime} · ${barber.name}`,
+      url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
+    });
     whatsappService
       .notifyShop('new_booking_alert', {
         name: resolvedCustomerName,
@@ -299,11 +306,28 @@ async function createAppointment(input, actorUser = null) {
 
   return appointment;
 }
+function isOwnAppointment(appointment, actorUser) {
+  const customerId = appointment.customer?._id || appointment.customer;
+  return Boolean(customerId && actorUser && String(customerId) === String(actorUser._id));
+}
+
+// Staff are only told about changes a customer made; their own colleagues'
+// changes already show in the dashboard.
+async function pushCustomerChange(title, appointment, barber) {
+  const timeFormat = await getTimeFormat();
+  const day = normalizeDay(appointment.date);
+  await pushService.notifyAppointment('bookingChanged', {
+    barberUserId: barber?.user,
+    title,
+    body: `${appointment.customerName} · ${formatCalendarDate(day)} at ${formatTime(appointment.startTime, timeFormat)}${barber?.name ? ` · ${barber.name}` : ''}`,
+    url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
+  });
+}
+
 // Customers already know about changes they made themselves. Not awaited by
 // callers: a slow or failed WhatsApp send must not hold up the booking.
 async function notifyAppointmentWhatsApp(event, appointment, barberName, actorUser) {
-  const customerId = appointment.customer?._id || appointment.customer;
-  if (customerId && actorUser && String(customerId) === String(actorUser._id)) return;
+  if (isOwnAppointment(appointment, actorUser)) return;
 
   const timeFormat = await getTimeFormat();
   await whatsappService.notifyEvent(event, {
@@ -358,6 +382,10 @@ async function changeStatus(appointmentId, status, actorUser, req, extra = {}) {
       `Your appointment on ${formatCalendarDate(appointment.date)} is now ${status}.`,
       '/my-appointments'
     );
+  }
+
+  if (status === APPOINTMENT_STATUS.CANCELED && previousStatus !== status && isOwnAppointment(appointment, actorUser)) {
+    pushCustomerChange('Booking canceled', appointment, appointment.barber).catch(() => {});
   }
 
   if (STATUS_WHATSAPP_EVENTS[status] && previousStatus !== status) {
@@ -476,6 +504,7 @@ async function rescheduleAppointment(appointmentId, { date, startTime }, actorUs
   });
 
   notifyAppointmentWhatsApp('appointment_rescheduled', updated, barber?.name, actorUser).catch(() => {});
+  if (isOwnAppointment(updated, actorUser)) pushCustomerChange('Booking moved', updated, barber).catch(() => {});
 
   return updated;
 }
