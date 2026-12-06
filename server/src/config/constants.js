@@ -96,6 +96,7 @@ const WHATSAPP_EVENTS = Object.freeze([
   'appointment_reminder',
   'account_approved',
   'account_rejected',
+  'new_booking_alert',
 ]);
 
 const PAYMENT_METHOD = Object.freeze({

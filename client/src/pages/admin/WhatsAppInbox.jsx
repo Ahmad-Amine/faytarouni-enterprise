@@ -76,6 +76,7 @@ function MessageBubble({ message }) {
       <div className={`wa-bubble${message.status === 'failed' ? ' failed' : ''}`}>
         {message.broadcast && <span className="wa-tag">{t('whatsapp.broadcastTag')}</span>}
         {message.event && <span className="wa-tag">{t('whatsapp.automaticTag')}</span>}
+        {message.fromPhone && <span className="wa-tag">{t('whatsapp.phoneTag')}</span>}
         <MessageMedia message={message} />
         {message.text && <p className="wa-text">{message.text}</p>}
         {message.status === 'failed' && <p className="wa-error">{message.errorMessage || t('whatsapp.sendFailed')}</p>}

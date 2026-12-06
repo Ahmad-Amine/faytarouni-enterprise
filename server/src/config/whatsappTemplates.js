@@ -67,6 +67,15 @@ const WHATSAPP_TEMPLATES = [
     metaCategory: 'UTILITY',
   },
   {
+    name: 'New Booking Alert',
+    body: 'New booking at {{businessName}}: {{name}} on {{date}} at {{time}} with {{barberName}}. Open the dashboard for details.',
+    description: 'Sent to the admin WhatsApp number in Settings when a customer books online.',
+    event: 'new_booking_alert',
+    metaName: 'new_booking_alert',
+    metaLanguage: 'en',
+    metaCategory: 'UTILITY',
+  },
+  {
     name: 'Appointment Follow-up',
     body: 'Hi {{name}}, about your appointment on {{date}} at {{time}}...',
     description: 'General follow-up about a specific appointment.',

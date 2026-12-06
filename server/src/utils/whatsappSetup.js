@@ -5,7 +5,7 @@ const { Settings, WhatsAppTemplate } = require('../models/System');
 const { WhatsAppConversation, WhatsAppMessage, StaffBroadcast } = require('../models/WhatsApp');
 const logger = require('./logger');
 
-const SETUP_VERSION = 2;
+const SETUP_VERSION = 3;
 
 async function grantWhatsAppPermissions() {
   const admin = await Role.findOne({ name: 'admin' });
@@ -18,8 +18,8 @@ async function grantWhatsAppPermissions() {
   await Role.updateOne({ name: 'barber' }, { $addToSet: { permissions: PERMISSIONS.WHATSAPP_SEND } });
 }
 
-async function ensureWhatsAppTemplates() {
-  for (const template of WHATSAPP_TEMPLATES) {
+async function ensureWhatsAppTemplates(templates = WHATSAPP_TEMPLATES) {
+  for (const template of templates) {
     const existing = await WhatsAppTemplate.findOne({ name: template.name });
     if (!existing) {
       await WhatsAppTemplate.create(template);
@@ -61,8 +61,12 @@ async function runWhatsAppSetup() {
     const settings = await Settings.findOne({ singleton: 'main' });
     if (!settings || settings.whatsappSetupVersion >= SETUP_VERSION) return; // A new database gets these from the seed.
 
-    if (settings.whatsappSetupVersion < 1) await grantWhatsAppPermissions();
-    await ensureWhatsAppTemplates();
+    const version = settings.whatsappSetupVersion;
+    if (version < 1) await grantWhatsAppPermissions();
+    // Later versions only add their own templates, so ones an admin deleted
+    // since the last upgrade stay deleted.
+    if (version < 2) await ensureWhatsAppTemplates();
+    else await ensureWhatsAppTemplates(WHATSAPP_TEMPLATES.filter((t) => t.event === 'new_booking_alert'));
     await Settings.updateOne({ _id: settings._id }, { whatsappSetupVersion: SETUP_VERSION });
     logger.info('[whatsapp] one-time setup finished');
   } catch (err) {

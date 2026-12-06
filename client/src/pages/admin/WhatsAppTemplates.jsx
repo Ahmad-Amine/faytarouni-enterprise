@@ -9,6 +9,7 @@ const EVENT_OPTIONS = [
   { value: 'appointment_reminder', label: 'Reminder the day before' },
   { value: 'account_approved', label: 'Account approved' },
   { value: 'account_rejected', label: 'Account not approved' },
+  { value: 'new_booking_alert', label: 'New online booking (sent to the admin WhatsApp number)' },
 ];
 
 export default function WhatsAppTemplates() {

@@ -266,6 +266,18 @@ async function createAppointment(input, actorUser = null) {
     `/admin/appointments?date=${day.toISOString().slice(0, 10)}`
   );
 
+  // Staff entered walk-ins themselves, so only online bookings alert the shop.
+  if (appointmentSource === APPOINTMENT_SOURCE.ONLINE) {
+    whatsappService
+      .notifyShop('new_booking_alert', {
+        name: resolvedCustomerName,
+        date: formatCalendarDate(day),
+        time: displayStartTime,
+        barberName: barber.name,
+      })
+      .catch(() => {});
+  }
+
   const email = resolvedUser?.email;
   if (email) {
     emailService

@@ -250,7 +250,8 @@
       "canceled": "Hi {{name}}, your appointment on {{date}} at {{time}} with {{barberName}} has been canceled.",
       "completed": "Hi {{name}}, thank you for visiting us today. We hope to see you again soon!",
       "no_show": "Hi {{name}}, we missed you at your appointment on {{date}} at {{time}}. Would you like to book another time?"
-    }
+    },
+    "phoneTag": "Sent from the phone"
   },
   "privacy": {
     "title": "Privacy Policy",

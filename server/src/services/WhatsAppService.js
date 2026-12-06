@@ -281,6 +281,27 @@ async function notifyEvent(event, { phone, name, vars = {} }) {
   }
 }
 
+// Alerts go to the numbers the shop entered in Settings, so the customer
+// consent rules don't apply; a STOP from that number is still respected.
+async function notifyShop(event, vars) {
+  if (!isConfigured()) return;
+  try {
+    const settings = await Settings.findOne().lean();
+    const phones = (settings?.whatsappAdminNumber || '').split(/[,\n]/).map((p) => p.trim()).filter(Boolean);
+    if (phones.length === 0) return;
+    const template = await WhatsAppTemplate.findOne({ event, metaName: { $ne: '' } });
+    if (!template) return;
+
+    for (const phone of phones) {
+      const { _id } = await openConversation({ phone });
+      const conversation = await loadConversation(_id);
+      if (!conversation.optedOut) await dispatchTemplate(conversation, template, vars, { event });
+    }
+  } catch (err) {
+    logger.warn('[whatsapp] shop alert skipped', { event, error: err.message });
+  }
+}
+
 function mediaTypeFor(mimeType) {
   return Object.keys(OUTBOUND_MEDIA).find((type) => OUTBOUND_MEDIA[type].mimeTypes.includes(mimeType)) || null;
 }
@@ -420,6 +441,38 @@ async function recordInbound(message, contacts) {
   emitUpdate(conversation._id);
 }
 
+// A message the barber sent from the WhatsApp Business app on the shop's
+// phone. Edits and deletions made there are not mirrored.
+async function recordEcho(echo, contacts) {
+  const waId = echo.to || contacts?.[0]?.wa_id;
+  if (!waId || echo.type === 'revoke' || echo.type === 'edit') return;
+  const conversation = await getOrCreateConversation(waId);
+  const at = new Date(Number(echo.timestamp) * 1000 || Date.now());
+  const parsed = parseInbound(echo);
+
+  try {
+    await WhatsAppMessage.create({
+      conversation: conversation._id,
+      direction: 'outbound',
+      wamid: echo.id,
+      type: echo.type,
+      text: parsed.text,
+      media: parsed.media,
+      status: 'sent',
+      fromPhone: true,
+      messageAt: at,
+    });
+  } catch (err) {
+    if (err.code === 11000) return; // Redelivered webhook: already recorded.
+    throw err;
+  }
+
+  // Answering on the phone means the thread has been read.
+  await WhatsAppConversation.updateOne({ _id: conversation._id }, { unreadCount: 0 });
+  await touchConversation(conversation._id, { at, text: parsed.text, type: echo.type });
+  emitUpdate(conversation._id);
+}
+
 // Meta does not guarantee status order, so a status only ever moves a message
 // forward. A failure can replace anything except a confirmed read.
 async function recordStatus(status) {
@@ -445,11 +498,14 @@ async function handleWebhook(payload) {
   for (const entry of payload?.entry || []) {
     for (const change of entry.changes || []) {
       const { value } = change;
-      if (change.field !== 'messages' || !value) continue;
-      if (value.metadata?.phone_number_id !== env.whatsapp.phoneNumberId) continue;
+      if (!value || value.metadata?.phone_number_id !== env.whatsapp.phoneNumberId) continue;
 
-      for (const message of value.messages || []) await recordInbound(message, value.contacts);
-      for (const status of value.statuses || []) await recordStatus(status);
+      if (change.field === 'messages') {
+        for (const message of value.messages || []) await recordInbound(message, value.contacts);
+        for (const status of value.statuses || []) await recordStatus(status);
+      } else if (change.field === 'smb_message_echoes') {
+        for (const echo of value.message_echoes || []) await recordEcho(echo, value.contacts);
+      }
     }
   }
 }
@@ -566,6 +622,7 @@ module.exports = {
   sendTemplate,
   sendToPhone,
   notifyEvent,
+  notifyShop,
   sendMedia,
   fetchMedia,
   verifySignature,

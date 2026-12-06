@@ -42,6 +42,8 @@ const whatsAppMessageSchema = new mongoose.Schema(
     errorMessage: { type: String, default: '' },
     sentBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     broadcast: { type: mongoose.Schema.Types.ObjectId, ref: 'StaffBroadcast', default: null },
+    // Sent by the barber from the WhatsApp Business app on the shop's phone.
+    fromPhone: { type: Boolean, default: false },
     messageAt: { type: Date, required: true },
   },
   { timestamps: true }

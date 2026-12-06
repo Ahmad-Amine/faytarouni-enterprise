@@ -102,7 +102,11 @@ export default function Settings() {
                 <p style={{ fontSize: 12, color: 'var(--brown-soft)', marginTop: 4 }}>How appointment times are shown on the site, in the dashboard, and in emails.</p>
               </div>
               <div className="field"><label>Loyalty threshold (appointments)</label><input className="input" type="number" value={r.loyaltyAppointmentThreshold} onChange={(e) => setRules({ ...r, loyaltyAppointmentThreshold: Number(e.target.value) })} /></div>
-              <div className="field"><label>Admin WhatsApp number</label><input className="input" value={r.whatsappAdminNumber} onChange={(e) => setRules({ ...r, whatsappAdminNumber: e.target.value })} /></div>
+              <div className="field">
+                <label>Admin WhatsApp number</label>
+                <input className="input" value={r.whatsappAdminNumber} onChange={(e) => setRules({ ...r, whatsappAdminNumber: e.target.value })} />
+                <p style={{ fontSize: 12, color: 'var(--brown-soft)', marginTop: 4 }}>Gets a WhatsApp alert for every online booking. Use a personal number, not the shop's own WhatsApp number. Separate several numbers with commas.</p>
+              </div>
               <button type="submit" className="btn btn-primary btn-block" disabled={rulesMutation.isPending}>Save</button>
             </form>
           </div>
