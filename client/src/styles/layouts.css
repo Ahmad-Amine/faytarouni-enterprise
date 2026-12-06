@@ -367,3 +367,18 @@
 [dir='rtl'] .site-links,[dir='rtl'] .nav-actions,[dir='rtl'] .mobile-nav-panel,[dir='rtl'] .profile-hero { direction:rtl; }
 [dir='rtl'] table.data-table th,[dir='rtl'] table.data-table td { text-align:right; }
 @media(max-width:520px){.phone-field-row{display:grid;grid-template-columns:1fr}.phone-code{width:100%;flex:auto}.profile-avatar{width:112px;height:112px;flex-basis:112px}.auth-shell{padding-inline:14px!important}.auth-shell .card{padding:18px}}
+
+/* Installed to the home screen, the app draws under the phone's status bar
+   (black-translucent), so the dashboard keeps clear of the clock and the
+   home indicator. env() is 0 in a normal browser tab. */
+.admin-topbar {
+  height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.admin-sidebar {
+  padding-top: calc(20px + env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.admin-content {
+  padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+}
