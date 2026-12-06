@@ -130,7 +130,8 @@
     "reviewToast": "Thanks for your review!"
   },
   "footer": {
-    "tagline": "Retro chairs, warm colors, cuts that never go out of style."
+    "tagline": "Retro chairs, warm colors, cuts that never go out of style.",
+    "privacy": "Privacy Policy"
   },
   "common": {
     "loading": "Loading...",
@@ -249,6 +250,43 @@
       "canceled": "Hi {{name}}, your appointment on {{date}} at {{time}} with {{barberName}} has been canceled.",
       "completed": "Hi {{name}}, thank you for visiting us today. We hope to see you again soon!",
       "no_show": "Hi {{name}}, we missed you at your appointment on {{date}} at {{time}}. Would you like to book another time?"
+    }
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "updated": "Last updated: December 6, 2026",
+    "intro": "This policy explains what personal information {{businessName}} collects through this website and WhatsApp, how we use it, and the choices you have.",
+    "collect": {
+      "title": "What we collect",
+      "body": "When you create an account or book, we collect your name, email address, phone number and, if you give it, your birthday. We keep your appointments, purchases, reviews and loyalty history. When you message us on WhatsApp, we keep the messages, photos and files you send, together with your WhatsApp number and profile name."
+    },
+    "use": {
+      "title": "How we use it",
+      "body": "We use your information to manage your bookings, send confirmations and reminders, answer your messages, give loyalty rewards, and keep the shop running. We do not sell your information and we do not use it for third-party advertising."
+    },
+    "whatsapp": {
+      "title": "WhatsApp messages",
+      "body": "We send appointment and account messages on WhatsApp only if you agreed to receive them or messaged us first. Reply STOP at any time to stop these messages, and START to receive them again. You can also change this choice in your profile."
+    },
+    "share": {
+      "title": "Who we share it with",
+      "body": "We share information only with the services that run this website for us: Meta (WhatsApp Business Platform) to send and receive WhatsApp messages, our hosting and database providers, and our email provider. They process it on our behalf. We may also disclose information when the law requires it."
+    },
+    "keep": {
+      "title": "How long we keep it",
+      "body": "We keep your account while it is active. Older appointment records are archived and then deleted, and old messages and logs are deleted automatically after a set period. Photos and files sent on WhatsApp are kept by Meta only for a limited time."
+    },
+    "rights": {
+      "title": "Your choices",
+      "body": "You can view and update your details in your profile at any time. You can ask us for a copy of your information, ask us to correct it, or ask us to delete it."
+    },
+    "deletion": {
+      "title": "Deleting your data",
+      "body": "To delete your account and personal information, contact us using the details below from the email address or phone number on your account and ask for deletion. We will confirm your request and delete your information within 30 days, except records we must keep by law."
+    },
+    "contact": {
+      "title": "Contact us",
+      "body": "For any question about this policy or your information, contact {{businessName}}:"
     }
   }
 }

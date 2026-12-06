@@ -24,6 +24,7 @@ import ResetPassword from './pages/customer/ResetPassword';
 import VerifyEmail from './pages/customer/VerifyEmail';
 import Profile from './pages/customer/Profile';
 import MyAppointments from './pages/customer/MyAppointments';
+import Privacy from './pages/customer/Privacy';
 import NotFound from './pages/customer/NotFound';
 
 import AdminHome from './pages/admin/AdminHome';
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
           <Route path="/my-appointments" element={<RequireAuth><MyAppointments /></RequireAuth>} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 
