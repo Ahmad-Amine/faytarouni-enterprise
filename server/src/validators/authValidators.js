@@ -6,9 +6,18 @@ const httpsUrlOrEmpty = z.string().trim().refine((value) => {
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
 }, 'Must be an HTTPS URL.');
 
+// Bookings, notifications and the dashboard show this name, so a first name
+// alone isn't enough.
+const fullName = z
+  .string()
+  .trim()
+  .max(80)
+  .refine((value) => /\S+\s+\S+/.test(value), 'Please enter your first and last name.')
+  .transform((value) => value.replace(/\s+/g, ' '));
+
 const registerSchema = z.object({
   body: z.object({
-    name: z.string().trim().min(1, 'Name is required.').max(80),
+    name: fullName,
     email: z.string().email('A valid email is required.'),
     phone: z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.'),
     password: z.string().min(8, 'Password must be at least 8 characters.'),
@@ -41,7 +50,7 @@ const verifyEmailSchema = z.object({
 
 const updateProfileSchema = z.object({
   body: z.object({
-    name: z.string().trim().min(1).max(80).optional(),
+    name: fullName.optional(),
     phone: z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.').optional(),
     birthday: z.string().optional().nullable(),
     avatarUrl: httpsUrlOrEmpty.optional(),

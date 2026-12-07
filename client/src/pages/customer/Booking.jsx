@@ -6,13 +6,17 @@ import { useTranslation } from 'react-i18next';
 import CalendarMonth from '../../components/CalendarMonth';
 import { Spinner, ErrorBanner } from '../../components/Feedback';
 import { bookingService, catalogService } from '../../services/publicService';
+import { useDispatch } from 'react-redux';
 import { useAuth } from '../../hooks/useAuth';
+import { authService } from '../../services/authService';
+import { setUser } from '../../store/slices/authSlice';
 import { useSiteSettings, useContentText } from '../../hooks/useSiteSettings';
 import { COUNTRY_CODES, DEFAULT_COUNTRY_DIAL } from '../../data/countryCodes';
 import { countryName, localizedBarberName, localizedServiceName } from '../../utils/localizeCatalog';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 
 const STEPS = { DATE: 1, SERVICES: 2, TIME: 3, BARBER: 4, DETAILS: 5 };
+const hasFullName = (name) => /\S+\s+\S+/.test((name || '').trim());
 
 export default function Booking() {
   const { t, i18n } = useTranslation();
@@ -39,6 +43,10 @@ export default function Booking() {
   const [couponCode, setCouponCode] = useState('');
   const [success, setSuccess] = useState(false);
   const queryClient = useQueryClient();
+  const dispatch = useDispatch();
+  // Older accounts may only have a first name; they complete it here once.
+  const needsFullName = !hasFullName(user?.name);
+  const [nameError, setNameError] = useState('');
   const approvalStatus = user?.approvalStatus || 'approved';
 
   // A pending customer may have been approved since the session was loaded;
@@ -114,8 +122,16 @@ export default function Booking() {
     enabled: !!selectedDate && !!selectedTime && totalDuration > 0,
   });
 
+  // The server books under the account's name, so it is saved first.
   const bookMutation = useMutation({
-    mutationFn: bookingService.createAppointment,
+    mutationFn: async (payload) => {
+      if (needsFullName) {
+        const updated = await authService.updateProfile({ name: customerName.trim() });
+        dispatch(setUser(updated.user));
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+      }
+      return bookingService.createAppointment(payload);
+    },
     onSuccess: () => setSuccess(true),
   });
 
@@ -124,6 +140,11 @@ export default function Booking() {
 
   const submit = (e) => {
     e.preventDefault();
+    if (!hasFullName(customerName)) {
+      setNameError(t('booking.fullNameRequired'));
+      return;
+    }
+    setNameError('');
     bookMutation.mutate({
       barberId: selectedBarber._id,
       serviceIds: selectedServiceIds,
@@ -295,7 +316,16 @@ export default function Booking() {
 
             <div className="field" style={{ marginTop: 16 }}>
               <label>{t('booking.name')}</label>
-              <input className="input" required readOnly value={customerName} />
+              <input
+                className="input"
+                required
+                readOnly={!needsFullName}
+                autoComplete="name"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+              {needsFullName && !nameError && <p className="wa-hint" style={{ marginTop: 4 }}>{t('booking.fullNameHint')}</p>}
+              {nameError && <p className="field-error">{nameError}</p>}
             </div>
             <div className="field">
               <label>{t('booking.phone')}</label>

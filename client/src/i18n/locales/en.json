@@ -60,7 +60,9 @@
     "pendingApprovalTitle": "Your account is waiting for approval",
     "pendingApprovalBody": "Thanks for signing up! The shop needs to approve your account before you can book online. You'll get a notification as soon as it's approved.",
     "rejectedTitle": "Online booking isn't available for this account",
-    "rejectedBody": "Please contact the shop directly to book your appointment."
+    "rejectedBody": "Please contact the shop directly to book your appointment.",
+    "fullNameHint": "Please enter your full name (first and last). It will be saved to your account.",
+    "fullNameRequired": "Please enter your first and last name."
   },
   "barbersPage": {
     "title": "Meet the Barbers",
@@ -104,7 +106,9 @@
     "emailVerified": "Email verified!",
     "goHome": "Go home",
     "phonePlaceholder": "70 123 456",
-    "whatsappOptIn": "I agree to receive appointment messages from the shop on WhatsApp. I can reply STOP at any time."
+    "whatsappOptIn": "I agree to receive appointment messages from the shop on WhatsApp. I can reply STOP at any time.",
+    "firstName": "First name",
+    "lastName": "Last name"
   },
   "myAppointments": {
     "title": "My Appointments",
@@ -174,7 +178,9 @@
     "phoneRequired": "Phone number is required.",
     "phoneDigits": "Enter digits only, no spaces or symbols.",
     "passwordMin": "Password must be at least 8 characters.",
-    "passwordRequired": "Password is required."
+    "passwordRequired": "Password is required.",
+    "firstNameRequired": "First name is required.",
+    "lastNameRequired": "Last name is required."
   },
   "whatsapp": {
     "automaticTag": "Automatic message",
