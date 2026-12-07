@@ -3,6 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminSettingsService } from '../../services/adminService';
 import { Spinner } from '../../components/Feedback';
 
+// Every IANA zone the browser knows, with a short fallback for old browsers.
+const TIME_ZONES = typeof Intl.supportedValuesOf === 'function'
+  ? ['UTC', ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== 'UTC')]
+  : ['UTC', 'Asia/Beirut', 'Asia/Dubai', 'Europe/London', 'Europe/Paris', 'America/New_York'];
+
 const CONTENT_KEYS = [
   { key: 'brand_name', label: 'Brand name (used if no logo image is set)' },
   { key: 'hero_title', label: 'Home — hero title' },
@@ -56,6 +61,7 @@ export default function Settings() {
     logoUrl: settings.logoUrl,
     currency: settings.currency,
     timeFormat: settings.timeFormat || '24h',
+    timezone: settings.timezone || 'UTC',
     loyaltyAppointmentThreshold: settings.loyaltyAppointmentThreshold,
     whatsappAdminNumber: settings.whatsappAdminNumber,
   };
@@ -100,6 +106,14 @@ export default function Settings() {
                   <option value="12h">12-hour (3:00 PM)</option>
                 </select>
                 <p style={{ fontSize: 12, color: 'var(--brown-soft)', marginTop: 4 }}>How appointment times are shown on the site, in the dashboard, and in emails.</p>
+              </div>
+              <div className="field">
+                <label>Time zone</label>
+                <select className="select" value={r.timezone} onChange={(e) => setRules({ ...r, timezone: e.target.value })}>
+                  {TIME_ZONES.includes(r.timezone) ? null : <option value={r.timezone}>{r.timezone}</option>}
+                  {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                </select>
+                <p style={{ fontSize: 12, color: 'var(--brown-soft)', marginTop: 4 }}>The shop's local time. Customers can only book times that haven't passed yet in this time zone. For Lebanon choose Asia/Beirut.</p>
               </div>
               <div className="field"><label>Loyalty threshold (appointments)</label><input className="input" type="number" value={r.loyaltyAppointmentThreshold} onChange={(e) => setRules({ ...r, loyaltyAppointmentThreshold: Number(e.target.value) })} /></div>
               <div className="field">

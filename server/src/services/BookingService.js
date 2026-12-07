@@ -20,6 +20,7 @@ const auditService = require('./AuditService');
 const { withBookingMutex } = require('../utils/bookingMutex');
 const { normalizePhone, getCountryDial, isSupportedE164 } = require('../utils/phone');
 const { formatTime, getTimeFormat } = require('../utils/timeFormat');
+const { getShopClock } = require('../utils/shopClock');
 
 function normalizeDay(dateInput) {
   if (dateInput instanceof Date) {
@@ -34,15 +35,13 @@ function normalizeDay(dateInput) {
   return new Date(Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()));
 }
 
-function isPastSlot(dateInput, startTime) {
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+// `clock` is the shop's current date and time from getShopClock().
+function isPastSlot(dateInput, startTime, clock) {
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(dateInput));
-  const dateStr = match ? match[1] : todayStr;
-  if (dateStr < todayStr) return true;
-  if (dateStr > todayStr) return false;
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  return timeToMinutes(startTime) < nowMinutes;
+  const dateStr = match ? match[1] : clock.date;
+  if (dateStr < clock.date) return true;
+  if (dateStr > clock.date) return false;
+  return timeToMinutes(startTime) < clock.minutes;
 }
 
 function formatCalendarDate(date) {
@@ -203,7 +202,7 @@ async function createAppointment(input, actorUser = null) {
     throw ApiError.badRequest('This barber is not available on the selected date.');
   }
 
-  if (isPastSlot(date, startTime)) {
+  if (isPastSlot(date, startTime, await getShopClock())) {
     throw ApiError.badRequest('That time has already passed.');
   }
 
@@ -449,7 +448,7 @@ async function rescheduleAppointment(appointmentId, { date, startTime }, actorUs
     throw ApiError.badRequest('Only pending or confirmed appointments can be rescheduled.');
   }
 
-  if (isPastSlot(date, startTime)) {
+  if (isPastSlot(date, startTime, await getShopClock())) {
     throw ApiError.badRequest('That time has already passed.');
   }
 

@@ -7,6 +7,7 @@ const whatsappService = require('../services/WhatsAppService');
 const auditService = require('../services/AuditService');
 const { appointmentRepository, barberRepository, businessHoursRepository, holidayRepository } = require('../repositories');
 const { APPOINTMENT_SOURCE } = require('../config/constants');
+const { getShopClock } = require('../utils/shopClock');
 
 const NOBODY_ID = new mongoose.Types.ObjectId();
 
@@ -214,6 +215,7 @@ exports.daySlots = catchAsync(async (req, res, next) => {
     !bookingService.isBarberOnBreak(barber, day, startMins, endMins) &&
     !overlapsAny(busyByBarber.get(barber._id.toString()) || [], startMins, endMins);
 
+  const clock = await getShopClock();
   const slots = [];
   let cursor = bookingService.timeToMinutes(hours.openTime);
   const close = bookingService.timeToMinutes(hours.closeTime);
@@ -225,7 +227,7 @@ exports.daySlots = catchAsync(async (req, res, next) => {
     const inBreak = hours.breaks.some(
       (b) => cursor < bookingService.timeToMinutes(b.end) && bookingService.timeToMinutes(b.start) < slotEnd
     );
-    if (fitsBeforeClose && !inBreak && !bookingService.isPastSlot(req.params.date, time)) {
+    if (fitsBeforeClose && !inBreak && !bookingService.isPastSlot(req.params.date, time, clock)) {
       const freeBarbers = workingBarbers.filter((b) => isBarberFreeFor(b, cursor, slotEnd));
       slots.push({ time, isFullyBooked: freeBarbers.length === 0 });
     }

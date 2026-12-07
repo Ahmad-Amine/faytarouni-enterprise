@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { ALL_PERMISSIONS, WHATSAPP_EVENTS } = require('../config/constants');
+const { isValidTimeZone } = require('../utils/shopClock');
 
 const httpsUrlOrEmpty = z.string().trim().refine((value) => {
   if (!value) return true;
@@ -48,7 +49,7 @@ const settingsRulesSchema = z.object({
     businessName: z.string().optional(),
     logoUrl: httpsUrlOrEmpty.optional(),
     currency: z.string().optional(),
-    timezone: z.string().optional(),
+    timezone: z.string().refine(isValidTimeZone, 'Unknown time zone.').optional(),
     timeFormat: z.enum(['12h', '24h']).optional(),
     loyaltyAppointmentThreshold: z.number().min(1).optional(),
     whatsappAdminNumber: z.string().optional(),
