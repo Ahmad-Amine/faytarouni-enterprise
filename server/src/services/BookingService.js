@@ -272,7 +272,7 @@ async function createAppointment(input, actorUser = null) {
     pushService.notifyAppointment('newBooking', {
       barberUserId: barber.user,
       title: 'New booking',
-      body: `${resolvedCustomerName} · ${formatCalendarDate(day)} at ${displayStartTime} · ${barber.name}`,
+      body: `${resolvedCustomerName}\n${formatCalendarDate(day)} at ${displayStartTime}\nwith ${barber.name}`,
       url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
     });
     whatsappService
@@ -319,7 +319,7 @@ async function pushCustomerChange(title, appointment, barber) {
   await pushService.notifyAppointment('bookingChanged', {
     barberUserId: barber?.user,
     title,
-    body: `${appointment.customerName} · ${formatCalendarDate(day)} at ${formatTime(appointment.startTime, timeFormat)}${barber?.name ? ` · ${barber.name}` : ''}`,
+    body: `${appointment.customerName}\n${formatCalendarDate(day)} at ${formatTime(appointment.startTime, timeFormat)}${barber?.name ? `\nwith ${barber.name}` : ''}`,
     url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
   });
 }
