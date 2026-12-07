@@ -3,9 +3,14 @@ const rateLimit = require('express-rate-limit');
 const mongoSanitize = require('express-mongo-sanitize');
 const hpp = require('hpp');
 const env = require('../config/env');
+const clientIp = require('../utils/clientIp');
 
 function applySecurity(app) {
   app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    req.clientIp = clientIp(req);
+    next();
+  });
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -25,6 +30,7 @@ function applySecurity(app) {
 const globalLimiter = rateLimit({
   windowMs: env.rateLimit.windowMinutes * 60 * 1000,
   max: env.rateLimit.max,
+  keyGenerator: (req) => req.clientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests. Please try again later.' },
@@ -33,6 +39,7 @@ const globalLimiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  keyGenerator: (req) => req.clientIp,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many attempts. Please try again later.' },

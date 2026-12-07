@@ -10,7 +10,7 @@ async function log(req, { actor, action, entityType, entityId, changes = null })
       entityType,
       entityId: entityId || null,
       changes,
-      ip: req?.ip || '',
+      ip: req?.clientIp || req?.ip || '',
     });
   } catch (err) {
     logger.error('[audit] failed to write audit log', { error: err.message });

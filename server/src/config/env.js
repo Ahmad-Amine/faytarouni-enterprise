@@ -78,6 +78,10 @@ module.exports = {
     broadcastLanguage: process.env.WHATSAPP_BROADCAST_LANGUAGE || 'en',
   },
 
+  // Shared with the frontend server so the API can trust the visitor address
+  // it forwards. Without it every visitor shares one rate limit.
+  proxySecret: process.env.PROXY_SECRET || '',
+
   // Optional: phone notifications stay off until all three are set.
   push: {
     publicKey: process.env.VAPID_PUBLIC_KEY || '',

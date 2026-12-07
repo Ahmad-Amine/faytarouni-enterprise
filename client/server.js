@@ -15,6 +15,8 @@ if (!backendRaw || !/^https?:\/\//i.test(backendRaw)) {
 }
 
 const backend = new URL(backendRaw);
+// Shared with the backend so it can trust the visitor address sent below.
+const proxySecret = process.env.PROXY_SECRET || '';
 const upstreamTransport = backend.protocol === 'https:' ? https : http;
 
 const mimeTypes = {
@@ -45,10 +47,29 @@ function setSecurityHeaders(res) {
   );
 }
 
-function proxyHttp(req, res) {
+// Railway's edge adds the visitor's address as the last X-Forwarded-For entry.
+function visitorIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map((ip) => ip.trim()).filter(Boolean);
+  return forwarded.at(-1) || req.socket.remoteAddress || '';
+}
+
+// Without this the backend sees this server's address for every visitor, so
+// they all share one rate limit. A browser can't supply these headers itself.
+function upstreamHeaders(req) {
   const headers = { ...req.headers, host: backend.host };
+  delete headers['x-client-ip'];
+  delete headers['x-proxy-secret'];
   headers['x-forwarded-host'] = req.headers.host || '';
   headers['x-forwarded-proto'] = req.headers['x-forwarded-proto'] || 'https';
+  if (proxySecret) {
+    headers['x-client-ip'] = visitorIp(req);
+    headers['x-proxy-secret'] = proxySecret;
+  }
+  return headers;
+}
+
+function proxyHttp(req, res) {
+  const headers = upstreamHeaders(req);
 
   const upstream = upstreamTransport.request(
     {
@@ -150,9 +171,7 @@ server.on('upgrade', (req, clientSocket, head) => {
     return;
   }
 
-  const headers = { ...req.headers, host: backend.host };
-  headers['x-forwarded-host'] = req.headers.host || '';
-  headers['x-forwarded-proto'] = req.headers['x-forwarded-proto'] || 'https';
+  const headers = upstreamHeaders(req);
 
   const upstreamReq = upstreamTransport.request({
     protocol: backend.protocol,

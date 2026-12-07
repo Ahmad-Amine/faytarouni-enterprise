@@ -27,7 +27,7 @@ async function issueSession(user, req) {
     user: user._id,
     tokenHash: hashToken(refreshToken),
     userAgent: req.headers['user-agent'] || '',
-    ip: req.ip,
+    ip: req.clientIp || req.ip,
     expiresAt: new Date(Date.now() + durationToMs(env.jwt.refreshExpiresIn, 30 * 24 * 60 * 60 * 1000)),
   });
 
@@ -111,7 +111,7 @@ async function refresh(rawToken, req) {
     user: user._id,
     tokenHash: newHash,
     userAgent: req.headers['user-agent'] || '',
-    ip: req.ip,
+    ip: req.clientIp || req.ip,
     expiresAt: new Date(Date.now() + durationToMs(env.jwt.refreshExpiresIn, 30 * 24 * 60 * 60 * 1000)),
   });
 
