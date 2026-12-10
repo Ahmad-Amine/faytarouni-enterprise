@@ -1,4 +1,3 @@
-const { PERMISSIONS } = require('../config/constants');
 const { WHATSAPP_TEMPLATES } = require('../config/whatsappTemplates');
 const Role = require('../models/Role');
 const { Settings, WhatsAppTemplate } = require('../models/System');
@@ -10,12 +9,6 @@ const SETUP_VERSION = 3;
 async function grantWhatsAppPermissions() {
   const admin = await Role.findOne({ name: 'admin' });
   if (admin) await admin.save(); // The pre-save hook grants every permission.
-
-  await Role.updateOne(
-    { name: 'manager' },
-    { $addToSet: { permissions: { $each: [PERMISSIONS.WHATSAPP_INBOX, PERMISSIONS.WHATSAPP_SEND] } } }
-  );
-  await Role.updateOne({ name: 'barber' }, { $addToSet: { permissions: PERMISSIONS.WHATSAPP_SEND } });
 }
 
 async function ensureWhatsAppTemplates(templates = WHATSAPP_TEMPLATES) {

@@ -1,17 +1,5 @@
 const { z } = require('zod');
 
-const couponSchema = z.object({
-  body: z.object({
-    code: z.string().trim().min(1, 'Code is required.'),
-    type: z.enum(['percentage', 'fixed']),
-    value: z.number().min(0),
-    minSpend: z.number().min(0).optional(),
-    usageLimit: z.number().min(1).optional().nullable(),
-    expiresAt: z.string().optional().nullable(),
-    isActive: z.boolean().optional(),
-  }),
-});
-
 const taxSchema = z.object({
   body: z.object({
     name: z.string().trim().min(1, 'Name is required.'),
@@ -32,4 +20,4 @@ const locationSchema = z.object({
   }),
 });
 
-module.exports = { couponSchema, taxSchema, locationSchema };
+module.exports = { taxSchema, locationSchema };

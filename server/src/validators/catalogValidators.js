@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { objectId } = require('./common');
+const { isSupportedE164 } = require('../utils/phone');
 
 const httpsUrlOrEmpty = z.string().trim().refine((value) => {
   if (!value) return true;
@@ -45,7 +46,7 @@ const serviceSchema = z.object({
 const barberSchema = z.object({
   body: z.object({
     name: z.string().trim().min(1, 'Name is required.').max(80, 'Name must be at most 80 characters.'),
-    user: objectId.optional().nullable(),
+    phone: z.string().trim().refine((value) => !value || isSupportedE164(value), 'Use the full WhatsApp number with its country code, e.g. +96170123456.').optional(),
     photoUrl: httpsUrlOrEmpty.optional(),
     nameAr: z.string().trim().max(200).optional(),
     bio: z.string().optional(),

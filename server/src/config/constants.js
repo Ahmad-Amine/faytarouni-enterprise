@@ -6,7 +6,6 @@ const PERMISSIONS = Object.freeze({
   SCHEDULE_MANAGE: 'schedule:manage',
 
   CUSTOMERS_VIEW: 'customers:view',
-  CUSTOMERS_MANAGE: 'customers:manage',
 
   STAFF_MANAGE: 'staff:manage',
 
@@ -17,16 +16,13 @@ const PERMISSIONS = Object.freeze({
   SUPPLIERS_MANAGE: 'suppliers:manage',
   PURCHASE_ORDERS_MANAGE: 'purchase_orders:manage',
 
-  COUPONS_MANAGE: 'coupons:manage',
   TAXES_MANAGE: 'taxes:manage',
   LOCATIONS_MANAGE: 'locations:manage',
   PAYMENTS_TAKE_CASH: 'payments:take_cash',
 
   REPORTS_VIEW: 'reports:view',
 
-  ROLES_MANAGE: 'roles:manage',
   SETTINGS_MANAGE: 'settings:manage',
-  EMAIL_TEMPLATES_MANAGE: 'email_templates:manage',
   WHATSAPP_TEMPLATES_MANAGE: 'whatsapp_templates:manage',
   WHATSAPP_INBOX: 'whatsapp:inbox',
   WHATSAPP_SEND: 'whatsapp:send',
@@ -38,38 +34,9 @@ const PERMISSIONS = Object.freeze({
 
 const ALL_PERMISSIONS = Object.values(PERMISSIONS);
 
-const DEFAULT_ROLES = [
-  { name: 'customer', permissions: [] },
-  { name: 'admin', permissions: ALL_PERMISSIONS },
-  {
-    name: 'manager',
-    permissions: [
-      PERMISSIONS.APPOINTMENTS_VIEW_ALL,
-      PERMISSIONS.APPOINTMENTS_MANAGE,
-      PERMISSIONS.WALKINS_CREATE,
-      PERMISSIONS.SCHEDULE_MANAGE,
-      PERMISSIONS.CUSTOMERS_VIEW,
-      PERMISSIONS.CUSTOMERS_MANAGE,
-      PERMISSIONS.SERVICES_MANAGE,
-      PERMISSIONS.CATEGORIES_MANAGE,
-      PERMISSIONS.PRODUCTS_MANAGE,
-      PERMISSIONS.REPORTS_VIEW,
-      PERMISSIONS.PAYMENTS_TAKE_CASH,
-      PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE,
-      PERMISSIONS.WHATSAPP_INBOX,
-      PERMISSIONS.WHATSAPP_SEND,
-    ],
-  },
-  {
-    name: 'barber',
-    permissions: [
-      PERMISSIONS.APPOINTMENTS_VIEW_ALL,
-      PERMISSIONS.APPOINTMENTS_MANAGE,
-      PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE,
-      PERMISSIONS.WHATSAPP_SEND,
-    ],
-  },
-];
+// Only the admin signs in. Customers book without an account, and barbers
+// are profiles on the Barbers page.
+const DEFAULT_ROLES = [{ name: 'admin', permissions: ALL_PERMISSIONS }];
 
 const APPOINTMENT_STATUS = Object.freeze({
   PENDING: 'pending',
@@ -112,11 +79,6 @@ const PURCHASE_ORDER_STATUS = Object.freeze({
   CANCELED: 'canceled',
 });
 
-const COUPON_TYPE = Object.freeze({
-  PERCENTAGE: 'percentage',
-  FIXED: 'fixed',
-});
-
 module.exports = {
   PERMISSIONS,
   ALL_PERMISSIONS,
@@ -126,5 +88,4 @@ module.exports = {
   WHATSAPP_EVENTS,
   PAYMENT_METHOD,
   PURCHASE_ORDER_STATUS,
-  COUPON_TYPE,
 };

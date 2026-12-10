@@ -57,13 +57,14 @@ whatsAppMessageSchema.index({ createdAt: 1 });
 const staffBroadcastSchema = new mongoose.Schema(
   {
     message: { type: String, required: true, maxlength: 900 },
-    roles: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Role' }],
+    // Empty means every active barber.
+    barbers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Barber' }],
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     senderName: { type: String, default: '' },
     recipientCount: { type: Number, default: 0 },
     skipped: [
       new mongoose.Schema(
-        { user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, name: String, reason: String },
+        { barber: { type: mongoose.Schema.Types.ObjectId, ref: 'Barber' }, name: String, reason: String },
         { _id: false }
       ),
     ],

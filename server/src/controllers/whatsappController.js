@@ -24,10 +24,6 @@ const INLINE_MEDIA = new Set([
   'audio/ogg',
 ]);
 
-function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function audit(req, action, entityId, changes) {
   return auditService.log(req, { actor: req.user, action, entityType: 'WhatsApp', entityId, changes });
 }
@@ -42,9 +38,7 @@ exports.unreadCount = catchAsync(async (req, res) => {
 });
 
 exports.listConversations = catchAsync(async (req, res) => {
-  const query = { ...req.query };
-  if (query.search) query.search = escapeRegExp(query.search);
-  const { items, meta } = await whatsAppConversationRepository.paginate({}, query, {
+  const { items, meta } = await whatsAppConversationRepository.paginate({}, req.query, {
     searchableFields: ['displayName', 'waId'],
     defaultSort: '-lastMessageAt',
   });
@@ -57,9 +51,7 @@ exports.openConversation = catchAsync(async (req, res) => {
 });
 
 exports.getConversation = catchAsync(async (req, res, next) => {
-  const conversation = await whatsAppConversationRepository.findById(req.params.id, {
-    populate: { path: 'user', select: 'name whatsappOptIn' },
-  });
+  const conversation = await whatsAppConversationRepository.findById(req.params.id);
   if (!conversation) return next(ApiError.notFound('Conversation not found.'));
   return new ApiResponse(200, whatsappService.serializeConversation(conversation)).send(res);
 });

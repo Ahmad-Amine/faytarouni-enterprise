@@ -1,34 +1,34 @@
 const { z } = require('zod');
-const { isSupportedE164 } = require('../utils/phone');
 const { objectId } = require('./common');
+const { fullName, phoneNumber } = require('./authValidators');
 
 const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const bookingFields = {
+  barberId: objectId,
+  serviceIds: z.array(objectId).min(1, 'At least one service must be selected.'),
+  date: z.string().min(1, 'Date is required.'),
+  startTime: z.string().regex(timeRegex, 'A valid time is required.'),
+  customerPhone: phoneNumber,
+  locationId: objectId.optional(),
+};
+
+// Customers book without an account, so the full name and phone are required.
 const createAppointmentSchema = z.object({
-  body: z.object({
-    barberId: objectId,
-    serviceIds: z.array(objectId).min(1, 'At least one service must be selected.'),
-    date: z.string().min(1, 'Date is required.'),
-    startTime: z.string().regex(timeRegex, 'A valid time is required.'),
-    customerName: z.string().trim().min(1, 'Name is required.'),
-    customerPhone: z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.'),
-    couponCode: z.string().optional(),
-    locationId: objectId.optional(),
-  }),
+  body: z.object({ ...bookingFields, customerName: fullName }).strict(),
 });
 
-const walkInSchema = createAppointmentSchema;
-
-const rescheduleSchema = z.object({
-  body: z.object({
-    date: z.string().min(1),
-    startTime: z.string().regex(timeRegex, 'A valid time is required.'),
-  }),
-  params: z.object({ id: objectId }),
+// The admin may only know a walk-in's first name.
+const walkInSchema = z.object({
+  body: z.object({ ...bookingFields, customerName: z.string().trim().min(1, 'Name is required.').max(80) }),
 });
 
-const cancelSchema = z.object({
-  body: z.object({ reason: z.string().optional() }),
+const lookupByPhoneSchema = z.object({
+  body: z.object({ phone: phoneNumber }),
+});
+
+const cancelByPhoneSchema = z.object({
+  body: z.object({ phone: phoneNumber }),
   params: z.object({ id: objectId }),
 });
 
@@ -49,20 +49,11 @@ const paymentStatusSchema = z.object({
   params: z.object({ id: objectId }),
 });
 
-const reviewSchema = z.object({
-  body: z.object({
-    appointmentId: objectId,
-    rating: z.number().min(1).max(5),
-    comment: z.string().max(1000).optional(),
-  }),
-});
-
 module.exports = {
   createAppointmentSchema,
   walkInSchema,
-  rescheduleSchema,
-  cancelSchema,
+  lookupByPhoneSchema,
+  cancelByPhoneSchema,
   statusChangeSchema,
   paymentStatusSchema,
-  reviewSchema,
 };

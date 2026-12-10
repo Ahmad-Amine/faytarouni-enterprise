@@ -1,19 +1,23 @@
 const catchAsync = require('../utils/catchAsync');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
-const { barberRepository, appointmentRepository, userRepository } = require('../repositories');
+const Barber = require('../models/Barber');
+const { barberRepository, appointmentRepository } = require('../repositories');
+const { getShopClock } = require('../utils/shopClock');
 
 // Public pages only show the services the admin assigned to the barber that
 // are still active; inactive services drop out of the populated list.
 const PUBLIC_SERVICES_POPULATE = { path: 'services', match: { isActive: true } };
+// The barber's WhatsApp number is only for staff broadcasts.
+const PRIVATE_FIELDS = '-phone -user';
 
 exports.listPublic = catchAsync(async (req, res) => {
-  const barbers = await barberRepository.find({ isActive: true }, { sort: { order: 1 }, populate: PUBLIC_SERVICES_POPULATE });
+  const barbers = await Barber.find({ isActive: true }).select(PRIVATE_FIELDS).sort({ order: 1 }).populate(PUBLIC_SERVICES_POPULATE);
   return new ApiResponse(200, barbers).send(res);
 });
 
 exports.getPublicProfile = catchAsync(async (req, res, next) => {
-  const barber = await barberRepository.findOne({ _id: req.params.id, isActive: true }, { populate: PUBLIC_SERVICES_POPULATE });
+  const barber = await Barber.findOne({ _id: req.params.id, isActive: true }).select(PRIVATE_FIELDS).populate(PUBLIC_SERVICES_POPULATE);
   if (!barber) return next(ApiError.notFound('Barber not found.'));
   return new ApiResponse(200, barber).send(res);
 });
@@ -26,38 +30,23 @@ exports.list = catchAsync(async (req, res) => {
   return new ApiResponse(200, items, 'OK', meta).send(res);
 });
 
-exports.getByUser = catchAsync(async (req, res) => {
-  const barber = await barberRepository.findOne({ user: req.params.userId }, { populate: 'services' });
-  return new ApiResponse(200, barber || null).send(res);
-});
-
-// The barber's English name is the same as their user account's name; when
-// it changes on the barber profile, rename the linked account too so the
-// staff list, profile page and the barber's own account stay consistent.
-async function syncLinkedUserName(barber) {
-  if (!barber?.user || !barber.name) return;
-  await userRepository.updateById(barber.user, { name: barber.name });
-}
-
 exports.create = catchAsync(async (req, res) => {
   const barber = await barberRepository.create(req.body);
-  await syncLinkedUserName(barber);
   return new ApiResponse(201, barber, 'Barber added.').send(res);
 });
 
 exports.update = catchAsync(async (req, res, next) => {
   const barber = await barberRepository.updateById(req.params.id, req.body);
   if (!barber) return next(ApiError.notFound('Barber not found.'));
-  await syncLinkedUserName(barber);
   return new ApiResponse(200, barber, 'Barber updated.').send(res);
 });
 
 exports.remove = catchAsync(async (req, res, next) => {
-  const now = new Date();
+  const today = new Date(`${(await getShopClock()).date}T00:00:00.000Z`);
   const upcoming = await appointmentRepository.count({
     barber: req.params.id,
     status: { $in: ['pending', 'confirmed'] },
-    date: { $gte: new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) },
+    date: { $gte: today },
   });
   if (upcoming > 0) return next(ApiError.badRequest('This barber has upcoming appointments. Deactivate instead.'));
 

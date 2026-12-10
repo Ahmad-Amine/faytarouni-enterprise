@@ -11,20 +11,6 @@ class UserRepository extends BaseRepository {
     if (withPassword) query.select('+password');
     return query.exec();
   }
-
-  findByEmailVerificationHash(hash) {
-    return this.model
-      .findOne({ emailVerificationTokenHash: hash, emailVerificationExpires: { $gt: new Date() } })
-      .select('+emailVerificationTokenHash +emailVerificationExpires')
-      .exec();
-  }
-
-  findByPasswordResetHash(hash) {
-    return this.model
-      .findOne({ passwordResetTokenHash: hash, passwordResetExpires: { $gt: new Date() } })
-      .select('+passwordResetTokenHash +passwordResetExpires')
-      .exec();
-  }
 }
 
 module.exports = new UserRepository();

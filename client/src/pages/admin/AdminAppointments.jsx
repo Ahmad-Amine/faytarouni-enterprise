@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
@@ -37,10 +38,15 @@ function formatUTCDate(value) {
 }
 
 export default function AdminAppointments() {
-  const [monthDate, setMonthDate] = useState(new Date());
-  const [selectedISO, setSelectedISO] = useState(toISODate(new Date()));
-  const [searchInput, setSearchInput] = useState('');
-  const [activeSearch, setActiveSearch] = useState('');
+  // Links from notifications and the Customers page open a day (?date=) or a
+  // customer's bookings (?search=).
+  const [searchParams] = useSearchParams();
+  const linkedDate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('date') || '') ? searchParams.get('date') : null;
+  const linkedSearch = searchParams.get('search') || '';
+  const [monthDate, setMonthDate] = useState(() => (linkedDate ? new Date(`${linkedDate}T12:00:00`) : new Date()));
+  const [selectedISO, setSelectedISO] = useState(linkedDate || toISODate(new Date()));
+  const [searchInput, setSearchInput] = useState(linkedSearch);
+  const [activeSearch, setActiveSearch] = useState(linkedSearch);
   const [groupBy, setGroupBy] = useState('status');
   const queryClient = useQueryClient();
   const formatTime = useTimeFormat();

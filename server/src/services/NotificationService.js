@@ -8,11 +8,4 @@ async function notifyAdmins(type, message, link = '', userId = null) {
   return notif;
 }
 
-async function notifyCustomer(userId, type, message, link = '') {
-  const notif = await notificationRepository.create({ audience: 'customer', user: userId, type, message, link });
-  const io = getIO();
-  if (io) io.to(`user:${userId}`).emit('notification', notif);
-  return notif;
-}
-
-module.exports = { notifyAdmins, notifyCustomer };
+module.exports = { notifyAdmins };

@@ -33,7 +33,8 @@ function initSocket(httpServer) {
 
       const decoded = verifyAccessToken(token);
       const user = await userRepository.findById(decoded.sub, { populate: 'role' });
-      if (!user || !user.isActive) return next();
+      // Only the admin signs in; anyone else stays anonymous.
+      if (!user || !user.isActive || user.role?.name !== 'admin') return next();
 
       if (user.passwordChangedAt) {
         const changedAtSeconds = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);

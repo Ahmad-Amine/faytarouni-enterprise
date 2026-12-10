@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { catalogService } from '../../services/publicService';
 import { adminAppointmentService } from '../../services/adminService';
 import { ErrorBanner, SuccessBanner } from '../../components/Feedback';
+import PhoneInput, { emptyPhone, phoneToE164 } from '../../components/PhoneInput';
 
 export default function WalkIns() {
   const { data: barbers = [] } = useQuery({ queryKey: ['barbers'], queryFn: catalogService.barbers });
@@ -14,7 +15,7 @@ export default function WalkIns() {
     date: new Date().toISOString().slice(0, 10),
     startTime: new Date().toTimeString().slice(0, 5),
     customerName: '',
-    customerPhone: '',
+    customerPhone: emptyPhone(),
   });
 
   const mutation = useMutation({ mutationFn: adminAppointmentService.createWalkIn });
@@ -41,7 +42,7 @@ export default function WalkIns() {
         style={{ maxWidth: 520 }}
         onSubmit={(e) => {
           e.preventDefault();
-          mutation.mutate(form);
+          mutation.mutate({ ...form, customerPhone: phoneToE164(form.customerPhone) });
         }}
       >
         <ErrorBanner message={mutation.error?.message} />
@@ -86,7 +87,7 @@ export default function WalkIns() {
         </div>
         <div className="field">
           <label>Customer phone</label>
-          <input className="input" required value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
+          <PhoneInput value={form.customerPhone} onChange={(customerPhone) => setForm({ ...form, customerPhone })} required />
         </div>
 
         <button type="submit" className="btn btn-primary btn-block" disabled={mutation.isPending || form.serviceIds.length === 0}>

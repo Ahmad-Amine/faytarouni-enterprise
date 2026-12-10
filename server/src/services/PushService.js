@@ -5,7 +5,6 @@ const ApiError = require('../utils/ApiError');
 const PushSubscription = require('../models/PushSubscription');
 const Role = require('../models/Role');
 const User = require('../models/User');
-const { PERMISSIONS } = require('../config/constants');
 
 let vapidReady = false;
 
@@ -21,17 +20,11 @@ function ensureVapid() {
   }
 }
 
-function isStaff(user) {
-  return Boolean(user?.role?.name && user.role.name !== 'customer');
-}
-
 async function saveSubscription(user, { subscription, prefs = {}, userAgent = '' }) {
   if (!isConfigured()) throw new ApiError(503, 'Phone notifications are not set up on the server yet.');
-  if (!isStaff(user)) throw ApiError.forbidden();
 
   const prefUpdates = Object.fromEntries(Object.entries(prefs).map(([key, value]) => [`prefs.${key}`, value]));
-  // The same browser can be handed to another staff member, so the endpoint
-  // always moves to whoever saved it last.
+    // If the same browser is saved again, it belongs to whoever saved it last.
   return PushSubscription.findOneAndUpdate(
     { endpoint: subscription.endpoint },
     { $set: { user: user._id, keys: subscription.keys, userAgent: userAgent.slice(0, 300), ...prefUpdates } },
@@ -77,32 +70,17 @@ async function sendTest(user) {
   return { devices: subscriptions.length, delivered: results.filter(Boolean).length };
 }
 
-// Staff who can see every appointment get all of them; anyone else, and anyone
-// who chose "only mine", gets the ones booked with their own barber profile.
-async function notifyAppointment(kind, { barberUserId, title, body, url }) {
+// Goes to every device the admin turned on for this kind of notification.
+async function notifyAppointment(kind, { title, body, url }) {
   if (!isConfigured()) return;
   try {
     ensureVapid();
-    const roles = await Role.find({ name: { $ne: 'customer' }, permissions: PERMISSIONS.APPOINTMENTS_VIEW_ALL }).select('_id');
-    const users = await User.find({ role: { $in: roles.map((r) => r._id) }, isActive: { $ne: false } }).select('_id');
-    const seesAll = new Set(users.map((u) => String(u._id)));
-    const barberUser = barberUserId ? String(barberUserId) : null;
+    const adminRole = await Role.findOne({ name: 'admin' }).select('_id');
+    const admins = await User.find({ role: adminRole?._id, isActive: { $ne: false } }).select('_id');
+    const subscriptions = await PushSubscription.find({ user: { $in: admins.map((u) => u._id) }, [`prefs.${kind}`]: true });
 
-    const candidates = [...seesAll, ...(barberUser ? [barberUser] : [])];
-    const subscriptions = await PushSubscription.find({ user: { $in: candidates }, [`prefs.${kind}`]: true });
-    const wanted = subscriptions.filter((s) => {
-      const own = barberUser === String(s.user);
-      return s.prefs.onlyMine ? own : own || seesAll.has(String(s.user));
-    });
-
-    const results = await Promise.all(wanted.map((s) => deliver(s, { title, body, url, tag: `${kind}-${Date.now()}` })));
-    logger.info('[push] appointment notification', {
-      kind,
-      staffWhoSeeAll: seesAll.size,
-      devices: subscriptions.length,
-      sending: wanted.length,
-      delivered: results.filter(Boolean).length,
-    });
+    const results = await Promise.all(subscriptions.map((s) => deliver(s, { title, body, url, tag: `${kind}-${Date.now()}` })));
+    logger.info('[push] appointment notification', { kind, devices: subscriptions.length, delivered: results.filter(Boolean).length });
   } catch (err) {
     logger.warn('[push] appointment notification skipped', { kind, error: err.message });
   }

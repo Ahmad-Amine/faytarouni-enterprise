@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { adminWhatsAppService } from '../../services/adminService';
-import { roleService } from '../../services/resourceService';
+import { Link } from 'react-router-dom';
+import { barberAdminService } from '../../services/resourceService';
 import { Spinner, EmptyState, ErrorBanner } from '../../components/Feedback';
 import { pushToast } from '../../store/slices/uiSlice';
 
@@ -32,7 +33,7 @@ function BroadcastCard({ broadcast }) {
         <p key={index} className="wa-error">{failure.name}: {failure.error}</p>
       ))}
       {skipped.map((person) => (
-        <p key={person.user} className="wa-hint">{person.name}: {t(`whatsapp.skipped.${person.reason}`)}</p>
+        <p key={person.barber || person.user || person.name} className="wa-hint">{person.name}: {t(`whatsapp.skipped.${person.reason}`)}</p>
       ))}
     </div>
   );
@@ -43,16 +44,17 @@ export default function StaffBroadcast() {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState('');
-  const [roleIds, setRoleIds] = useState([]);
+  // Empty means every active barber.
+  const [barberIds, setBarberIds] = useState([]);
 
   const { data: status } = useQuery({
     queryKey: ['admin', 'whatsapp', 'status'],
     queryFn: adminWhatsAppService.status,
     retry: false,
   });
-  const { data: rolesData } = useQuery({
-    queryKey: ['admin', 'roles', 'broadcast'],
-    queryFn: () => roleService.list({ limit: 100 }),
+  const { data: barbersData } = useQuery({
+    queryKey: ['admin', 'barbers'],
+    queryFn: () => barberAdminService.list({ limit: 100, sort: 'order' }),
     retry: false,
   });
   const { data, isLoading } = useQuery({
@@ -61,24 +63,25 @@ export default function StaffBroadcast() {
     refetchInterval: 15000,
   });
 
-  const roles = (rolesData?.data || []).filter((role) => role.name !== 'customer');
+  const barbers = (barbersData?.data || []).filter((barber) => barber.isActive);
+  const withoutPhone = barbers.filter((barber) => !barber.phone);
   const broadcasts = data?.data || [];
 
   const mutation = useMutation({
     mutationFn: () => adminWhatsAppService.createBroadcast({
       message: message.trim(),
-      ...(roleIds.length ? { roleIds } : {}),
+      ...(barberIds.length ? { barberIds } : {}),
     }),
     onSuccess: () => {
       setMessage('');
-      setRoleIds([]);
+      setBarberIds([]);
       dispatch(pushToast(t('whatsapp.broadcastStarted')));
       queryClient.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'broadcasts'] });
     },
   });
 
-  const toggleRole = (id) => {
-    setRoleIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  const toggleBarber = (id) => {
+    setBarberIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
   };
 
   const submit = (e) => {
@@ -104,18 +107,21 @@ export default function StaffBroadcast() {
           />
           <p className="wa-hint">{t('whatsapp.broadcastFormatHint')} ({message.length}/{MAX_LENGTH})</p>
         </div>
-        {roles.length > 0 && (
+        {barbers.length > 0 && (
           <div className="field">
-            <label>{t('whatsapp.broadcastRoles')}</label>
+            <label>{t('whatsapp.broadcastBarbers')}</label>
             <div className="wa-role-options">
-              {roles.map((role) => (
-                <label key={role._id} className="wa-checkbox">
-                  <input type="checkbox" checked={roleIds.includes(role._id)} onChange={() => toggleRole(role._id)} />
-                  <span>{role.name}</span>
+              {barbers.map((barber) => (
+                <label key={barber._id} className="wa-checkbox">
+                  <input type="checkbox" checked={barberIds.includes(barber._id)} disabled={!barber.phone} onChange={() => toggleBarber(barber._id)} />
+                  <span>{barber.name}{!barber.phone && ` (${t('whatsapp.noNumber')})`}</span>
                 </label>
               ))}
             </div>
-            <p className="wa-hint">{t('whatsapp.broadcastRolesHint')}</p>
+            <p className="wa-hint">{t('whatsapp.broadcastBarbersHint')}</p>
+            {withoutPhone.length > 0 && (
+              <p className="wa-hint"><Link to="/admin/barbers">{t('whatsapp.addBarberNumbers')}</Link></p>
+            )}
           </div>
         )}
         <button type="submit" className="btn btn-primary" disabled={mutation.isPending || !message.trim()}>

@@ -1,11 +1,12 @@
-const { appointmentRepository, productRepository, userRepository, productSaleRepository } = require('../repositories');
+const { appointmentRepository, productRepository, productSaleRepository } = require('../repositories');
 const inventoryService = require('./InventoryService');
+const { getShopClock } = require('../utils/shopClock');
 
 async function dashboardSummary() {
-  const now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-
-  const monthStart = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
+  // "Today" and "this month" on the shop's calendar, not the server's (UTC).
+  const { date } = await getShopClock();
+  const today = new Date(`${date}T00:00:00.000Z`);
+  const monthStart = new Date(`${date.slice(0, 7)}-01T00:00:00.000Z`);
 
   const [todayAppointments, monthRevenue, statusBreakdown, popularServices, barberPerformance, retention, lowStock] =
     await Promise.all([
@@ -18,7 +19,8 @@ async function dashboardSummary() {
       inventoryService.getLowStockProducts(),
     ]);
 
-  const totalCustomers = await userRepository.count({});
+  // Customers have no accounts, so each phone number that booked is one customer.
+  const totalCustomers = (await appointmentRepository.model.distinct('customerPhone', { customerPhone: { $nin: [null, ''] } })).length;
   const totalProducts = await productRepository.count({ isActive: true });
 
   const [totalServicesRevenue, totalProductsRevenue, recentProductSales] = await Promise.all([

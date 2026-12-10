@@ -15,16 +15,7 @@ const fullName = z
   .refine((value) => /\S+\s+\S+/.test(value), 'Please enter your first and last name.')
   .transform((value) => value.replace(/\s+/g, ' '));
 
-const registerSchema = z.object({
-  body: z.object({
-    name: fullName,
-    email: z.string().email('A valid email is required.'),
-    phone: z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.'),
-    password: z.string().min(8, 'Password must be at least 8 characters.'),
-    birthday: z.string().optional().nullable(),
-    whatsappOptIn: z.boolean().optional(),
-  }),
-});
+const phoneNumber = z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.');
 
 const loginSchema = z.object({
   body: z.object({
@@ -33,28 +24,12 @@ const loginSchema = z.object({
   }),
 });
 
-const forgotPasswordSchema = z.object({
-  body: z.object({ email: z.string().email('A valid email is required.') }),
-});
-
-const resetPasswordSchema = z.object({
-  body: z.object({
-    token: z.string().min(1, 'Reset token is required.'),
-    password: z.string().min(8, 'Password must be at least 8 characters.'),
-  }),
-});
-
-const verifyEmailSchema = z.object({
-  body: z.object({ token: z.string().min(1, 'Verification token is required.') }),
-});
-
+// The admin's own profile.
 const updateProfileSchema = z.object({
   body: z.object({
-    name: fullName.optional(),
-    phone: z.string().trim().refine(isSupportedE164, 'Phone number must include a supported country code.').optional(),
-    birthday: z.string().optional().nullable(),
+    name: z.string().trim().min(1).max(80).optional(),
+    phone: phoneNumber.optional(),
     avatarUrl: httpsUrlOrEmpty.optional(),
-    whatsappOptIn: z.boolean().optional(),
   }),
 });
 
@@ -65,19 +40,10 @@ const updatePasswordSchema = z.object({
   }),
 });
 
-const customerApprovalSchema = z.object({
-  body: z.object({
-    status: z.enum(['pending', 'approved', 'rejected']),
-  }),
-});
-
 module.exports = {
-  customerApprovalSchema,
-  registerSchema,
+  fullName,
+  phoneNumber,
   loginSchema,
-  forgotPasswordSchema,
-  resetPasswordSchema,
-  verifyEmailSchema,
   updateProfileSchema,
   updatePasswordSchema,
 };

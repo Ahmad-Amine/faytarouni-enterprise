@@ -1,6 +1,5 @@
 const cron = require('node-cron');
 const logger = require('../utils/logger');
-const runBirthdayCheck = require('./birthdayAlerts');
 const { runLowStockSweep, runAppointmentReminders } = require('./dailySweeps');
 const { runDataRetention } = require('./dataRetention');
 
@@ -11,7 +10,6 @@ function safeRun(name, fn) {
 }
 
 function scheduleJobs() {
-  cron.schedule('0 8 * * *', safeRun('birthday-check', runBirthdayCheck));
   cron.schedule('0 7 * * *', safeRun('low-stock-sweep', runLowStockSweep));
   cron.schedule('0 18 * * *', safeRun('appointment-reminders', runAppointmentReminders));
 
@@ -20,7 +18,7 @@ function scheduleJobs() {
   cron.schedule('15 3 * * *', safeRun('data-retention', runDataRetention), { timezone: 'UTC' });
 
   logger.info(
-    '[jobs] scheduled: birthday-check, low-stock-sweep, appointment-reminders, data-retention (03:15 UTC)'
+    '[jobs] scheduled: low-stock-sweep, appointment-reminders, data-retention (03:15 UTC)'
   );
 }
 

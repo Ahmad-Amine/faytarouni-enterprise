@@ -36,16 +36,6 @@ const settingsSchema = new mongoose.Schema(
   { timestamps: true, toJSON: { flattenMaps: true }, toObject: { flattenMaps: true } }
 );
 
-const emailTemplateSchema = new mongoose.Schema(
-  {
-    key: { type: String, required: true, unique: true },
-    subject: { type: String, required: true },
-    bodyHtml: { type: String, required: true },
-    description: { type: String, default: '' },
-  },
-  { timestamps: true }
-);
-
 const whatsAppTemplateSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -69,6 +59,7 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       enum: [
         'new_appointment',
+        'appointment_canceled',
         'appointment_status_changed',
         'loyalty_gift',
         'birthday',
@@ -104,7 +95,6 @@ auditLogSchema.index({ createdAt: -1 });
 
 module.exports = {
   Settings: mongoose.model('Settings', settingsSchema),
-  EmailTemplate: mongoose.model('EmailTemplate', emailTemplateSchema),
   WhatsAppTemplate: mongoose.model('WhatsAppTemplate', whatsAppTemplateSchema),
   Notification: mongoose.model('Notification', notificationSchema),
   AuditLog: mongoose.model('AuditLog', auditLogSchema),

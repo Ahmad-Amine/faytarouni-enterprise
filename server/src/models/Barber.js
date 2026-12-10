@@ -4,6 +4,8 @@ const barberSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     name: { type: String, required: true, trim: true },
+    // For staff broadcasts on WhatsApp. Barbers don't sign in.
+    phone: { type: String, default: '', trim: true },
     nameAr: { type: String, default: '', trim: true },
     photoUrl: { type: String, default: '' },
     bio: { type: String, default: '' },

@@ -45,17 +45,6 @@ module.exports = {
 
   cookieDomain: process.env.COOKIE_DOMAIN || 'localhost',
 
-  emailTokenTtlHours: Number(process.env.EMAIL_TOKEN_TTL_HOURS || 24),
-  resetTokenTtlHours: Number(process.env.RESET_TOKEN_TTL_HOURS || 1),
-
-  smtp: {
-    host: process.env.SMTP_HOST || '',
-    port: Number(process.env.SMTP_PORT || 587),
-    user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
-    from: process.env.SMTP_FROM || 'Faytarouni Barbershop <no-reply@faytarouni.test>',
-  },
-
   admin: {
     name: process.env.ADMIN_NAME || 'Studio Owner',
     email: (process.env.ADMIN_EMAIL || 'owner@faytarouni.test').toLowerCase(),

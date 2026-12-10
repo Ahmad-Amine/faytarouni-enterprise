@@ -1,25 +1,30 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { setUser, setLoading, clearUser, selectUser } from '../store/slices/authSlice';
 import { pushToast } from '../store/slices/uiSlice';
 
+// Only the admin has an account, so the session is only checked on admin pages.
 export function useAuthInitialize() {
   const dispatch = useDispatch();
+  const onAdminPage = useLocation().pathname.startsWith('/admin');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: authService.getMe,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    enabled: onAdminPage,
   });
 
   useEffect(() => {
+    if (!onAdminPage) return;
     if (isLoading) dispatch(setLoading());
     else if (isError) dispatch(clearUser());
     else if (data) dispatch(setUser(data.user));
-  }, [data, isLoading, isError, dispatch]);
+  }, [onAdminPage, data, isLoading, isError, dispatch]);
 
   useEffect(() => {
     const handler = () => dispatch(clearUser());
@@ -42,14 +47,6 @@ export function useAuth() {
     },
   });
 
-  const registerMutation = useMutation({
-    mutationFn: authService.register,
-    onSuccess: (data) => {
-      dispatch(setUser(data.user));
-      dispatch(pushToast('Account created. The shop will approve it before you can book online.'));
-    },
-  });
-
   const logoutMutation = useMutation({
     mutationFn: authService.logout,
     onSuccess: () => {
@@ -66,9 +63,6 @@ export function useAuth() {
     login: loginMutation.mutateAsync,
     loginPending: loginMutation.isPending,
     loginError: loginMutation.error,
-    register: registerMutation.mutateAsync,
-    registerPending: registerMutation.isPending,
-    registerError: registerMutation.error,
     logout: logoutMutation.mutateAsync,
   };
 }

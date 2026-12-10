@@ -382,3 +382,14 @@
 .admin-content {
   padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
 }
+
+/* Booking: first and last name side by side, stacked on phones. */
+.booking-name-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .booking-name-row { grid-template-columns: 1fr; gap: 0; } }
+
+/* "My bookings" */
+.my-booking-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.my-booking-date { font-weight: 700; font-size: 17px; }
+.my-booking-time { color: var(--accent); font-weight: 600; margin-top: 2px; }
+.my-booking-confirm { margin-top: 12px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--danger); }
+.my-bookings-notice { margin-top: 16px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(111, 224, 165, 0.12); color: var(--accent); }

@@ -43,7 +43,7 @@ const sendAppointmentMessageSchema = z.object({
 const staffBroadcastSchema = z.object({
   body: z.object({
     message: z.string().trim().min(1, 'Message is required.').max(900),
-    roleIds: z.array(objectId).max(50).optional(),
+    barberIds: z.array(objectId).max(50).optional(),
   }),
 });
 

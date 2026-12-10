@@ -6,22 +6,15 @@ const bookingService = require('../services/BookingService');
 const whatsappService = require('../services/WhatsAppService');
 const auditService = require('../services/AuditService');
 const { appointmentRepository, barberRepository, businessHoursRepository, holidayRepository } = require('../repositories');
-const { APPOINTMENT_SOURCE } = require('../config/constants');
+const { APPOINTMENT_SOURCE, APPOINTMENT_STATUS } = require('../config/constants');
+const { normalizePhone } = require('../utils/phone');
+const { buildMeta, escapeRegExp } = require('../utils/queryHelper');
 const { getShopClock } = require('../utils/shopClock');
 
-const NOBODY_ID = new mongoose.Types.ObjectId();
-
-async function resolveOwnBarberId(user) {
-  if (user.role?.name !== 'barber') return null;
-  const barber = await barberRepository.findOne({ user: user._id });
-  return barber ? String(barber._id) : undefined;
-}
+// Only the admin signs in, so the admin sees and manages every appointment.
 
 exports.create = catchAsync(async (req, res) => {
-  const appointment = await bookingService.createAppointment(
-    { ...req.body, customerId: req.user?._id },
-    req.user
-  );
+  const appointment = await bookingService.createAppointment({ ...req.body, source: APPOINTMENT_SOURCE.ONLINE });
   return new ApiResponse(201, appointment, 'Appointment booked.').send(res);
 });
 
@@ -33,54 +26,60 @@ exports.createWalkIn = catchAsync(async (req, res) => {
   return new ApiResponse(201, appointment, 'Walk-in booked.').send(res);
 });
 
-exports.myAppointments = catchAsync(async (req, res) => {
-  const appointments = await appointmentRepository.findForCustomer(req.user._id);
-  return new ApiResponse(200, appointments).send(res);
+const UPCOMING = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED];
+
+// What "My bookings" may show: no notes, prices beyond the total, or staff details.
+function publicBooking(appointment) {
+  return {
+    _id: appointment._id,
+    date: appointment.date,
+    startTime: appointment.startTime,
+    endTime: appointment.endTime,
+    status: appointment.status,
+    customerName: appointment.customerName,
+    total: appointment.total,
+    services: (appointment.services || []).map((s) => ({ name: s.name, durationMinutes: s.durationMinutes })),
+    barber: appointment.barber ? { _id: appointment.barber._id, name: appointment.barber.name, nameAr: appointment.barber.nameAr } : null,
+  };
+}
+
+async function upcomingFor(phone) {
+  const clock = await getShopClock();
+  const appointments = await appointmentRepository.model
+    .find({ customerPhone: normalizePhone(phone), status: { $in: UPCOMING }, date: { $gte: bookingService.normalizeDay(clock.date) } })
+    .sort({ date: 1, startTime: 1 })
+    .limit(50)
+    .populate('barber', 'name nameAr');
+  return appointments.filter((a) => !bookingService.isPastSlot(a.date.toISOString(), a.startTime, clock));
+}
+
+exports.lookupByPhone = catchAsync(async (req, res) => {
+  const appointments = await upcomingFor(req.body.phone);
+  return new ApiResponse(200, appointments.map(publicBooking)).send(res);
 });
 
-exports.cancel = catchAsync(async (req, res, next) => {
-  const appointment = await appointmentRepository.findById(req.params.id);
-  if (!appointment) return next(ApiError.notFound('Appointment not found.'));
-  if (req.user.role.name === 'customer' && String(appointment.customer) !== String(req.user._id)) {
-    return next(ApiError.forbidden());
+// The same answer for a wrong id and a wrong phone, so ids can't be probed.
+exports.cancelByPhone = catchAsync(async (req, res, next) => {
+  const upcoming = await upcomingFor(req.body.phone);
+  if (!upcoming.some((a) => String(a._id) === req.params.id)) {
+    return next(ApiError.notFound('No upcoming booking with this phone number was found.'));
   }
-  const updated = await bookingService.cancelAppointment(req.params.id, req.body.reason, req.user, req);
-  return new ApiResponse(200, updated, 'Appointment canceled.').send(res);
+  const updated = await bookingService.cancelByCustomer(req.params.id, req);
+  return new ApiResponse(200, publicBooking(updated), 'Appointment canceled.').send(res);
 });
 
-exports.reschedule = catchAsync(async (req, res, next) => {
-  const appointment = await appointmentRepository.findById(req.params.id);
-  if (!appointment) return next(ApiError.notFound('Appointment not found.'));
-  if (req.user.role.name === 'customer' && String(appointment.customer) !== String(req.user._id)) {
-    return next(ApiError.forbidden());
-  }
-  const updated = await bookingService.rescheduleAppointment(req.params.id, req.body, req.user, req);
-  return new ApiResponse(200, updated, 'Appointment rescheduled.').send(res);
-});
-
-exports.changeStatus = catchAsync(async (req, res, next) => {
-  const ownBarberId = await resolveOwnBarberId(req.user);
-  if (ownBarberId !== null) {
-    const appointment = await appointmentRepository.findById(req.params.id);
-    if (!appointment) return next(ApiError.notFound('Appointment not found.'));
-    if (!ownBarberId || String(appointment.barber) !== ownBarberId) return next(ApiError.forbidden());
-  }
+exports.changeStatus = catchAsync(async (req, res) => {
   const { status, adminNote, paymentMethod } = req.body;
   const updated = await bookingService.changeStatus(req.params.id, status, req.user, req, { adminNote, paymentMethod });
   return new ApiResponse(200, updated, `Appointment marked ${status}.`).send(res);
 });
 
 exports.sendWhatsApp = catchAsync(async (req, res, next) => {
-  const appointment = await appointmentRepository.findById(req.params.id, { populate: 'customer' });
+  const appointment = await appointmentRepository.findById(req.params.id);
   if (!appointment) return next(ApiError.notFound('Appointment not found.'));
 
-  const ownBarberId = await resolveOwnBarberId(req.user);
-  if (ownBarberId !== null && (!ownBarberId || String(appointment.barber) !== ownBarberId)) {
-    return next(ApiError.forbidden());
-  }
-
   const message = await whatsappService.sendToPhone(
-    { phone: appointment.customer?.phone || appointment.customerPhone, name: appointment.customerName },
+    { phone: appointment.customerPhone, name: appointment.customerName },
     req.body,
     req.user
   );
@@ -94,13 +93,7 @@ exports.sendWhatsApp = catchAsync(async (req, res, next) => {
   return new ApiResponse(201, message).send(res);
 });
 
-exports.setPaymentStatus = catchAsync(async (req, res, next) => {
-  const ownBarberId = await resolveOwnBarberId(req.user);
-  if (ownBarberId !== null) {
-    const appointment = await appointmentRepository.findById(req.params.id);
-    if (!appointment) return next(ApiError.notFound('Appointment not found.'));
-    if (!ownBarberId || String(appointment.barber) !== ownBarberId) return next(ApiError.forbidden());
-  }
+exports.setPaymentStatus = catchAsync(async (req, res) => {
   const { isPaid, paymentMethod } = req.body;
   const updated = await bookingService.setPaymentStatus(req.params.id, isPaid, req.user, req, { paymentMethod });
   return new ApiResponse(200, updated, `Appointment marked ${isPaid ? 'paid' : 'unpaid'}.`).send(res);
@@ -110,22 +103,49 @@ exports.adminList = catchAsync(async (req, res) => {
   const filter = {};
   if (req.query.date) filter.date = bookingService.normalizeDay(req.query.date);
   if (req.query.status) filter.status = req.query.status;
-  filter.barber = req.query.barberId;
-
-  const ownBarberId = await resolveOwnBarberId(req.user);
-  if (ownBarberId !== null)
-    filter.barber = ownBarberId || NOBODY_ID;
-  if (!filter.barber) delete filter.barber;
+  if (mongoose.Types.ObjectId.isValid(req.query.barberId)) filter.barber = req.query.barberId;
 
   const { items, meta } = await appointmentRepository.paginate(filter, req.query, {
-    populate: [
-      { path: 'barber', select: 'name photoUrl' },
-      { path: 'customer', select: 'name email phone' },
-    ],
+    populate: [{ path: 'barber', select: 'name photoUrl' }],
     defaultSort: 'startTime',
     searchableFields: ['customerName', 'customerPhone'],
   });
   return new ApiResponse(200, items, 'OK', meta).send(res);
+});
+
+// Customers have no accounts: one row per phone number that has booked.
+exports.customers = catchAsync(async (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const search = String(req.query.search || '').trim().slice(0, 80);
+
+  const match = { customerPhone: { $nin: [null, ''] } };
+  if (search) {
+    const pattern = new RegExp(escapeRegExp(search), 'i');
+    match.$or = [{ customerName: pattern }, { customerPhone: pattern }];
+  }
+
+  const [result] = await appointmentRepository.model.aggregate([
+    { $match: match },
+    { $sort: { date: -1, startTime: -1 } },
+    {
+      $group: {
+        _id: '$customerPhone',
+        name: { $first: '$customerName' },
+        bookings: { $sum: 1 },
+        completed: { $sum: { $cond: [{ $eq: ['$status', APPOINTMENT_STATUS.COMPLETED] }, 1, 0] } },
+        canceled: { $sum: { $cond: [{ $in: ['$status', [APPOINTMENT_STATUS.CANCELED, APPOINTMENT_STATUS.NO_SHOW]] }, 1, 0] } },
+        lastBooking: { $first: '$date' },
+        totalSpent: { $sum: { $cond: [{ $eq: ['$status', APPOINTMENT_STATUS.COMPLETED] }, '$total', 0] } },
+      },
+    },
+    { $sort: { lastBooking: -1 } },
+    { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], total: [{ $count: 'count' }] } },
+  ]);
+
+  const total = result.total[0]?.count || 0;
+  const items = result.items.map(({ _id, ...rest }) => ({ phone: _id, ...rest }));
+  return new ApiResponse(200, items, 'OK', buildMeta({ page, limit, total })).send(res);
 });
 
 exports.calendarOverview = catchAsync(async (req, res, next) => {
@@ -135,10 +155,7 @@ exports.calendarOverview = catchAsync(async (req, res, next) => {
   const end = new Date(start);
   end.setUTCMonth(end.getUTCMonth() + 1);
 
-  const ownBarberId = await resolveOwnBarberId(req.user);
-  const extraFilter = ownBarberId !== null ? { barber: new mongoose.Types.ObjectId(ownBarberId || NOBODY_ID) } : {};
-
-  const days = await appointmentRepository.monthOverview(start, end, extraFilter);
+  const days = await appointmentRepository.monthOverview(start, end, {});
   return new ApiResponse(200, days).send(res);
 });
 

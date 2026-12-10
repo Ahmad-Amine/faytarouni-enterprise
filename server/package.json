@@ -10,7 +10,9 @@
     "seed": "node src/utils/seed.js",
     "build": "echo \"No build step needed for the API\"",
     "retention:run": "node src/utils/runRetention.js",
-    "whatsapp:templates": "node src/utils/createWhatsAppTemplates.js"
+    "whatsapp:templates": "node src/utils/createWhatsAppTemplates.js",
+    "accounts:cleanup": "node src/utils/removeCustomerAccounts.js",
+    "admin:password": "node src/utils/setAdminPassword.js"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",

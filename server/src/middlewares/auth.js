@@ -23,6 +23,8 @@ const authenticate = catchAsync(async (req, res, next) => {
   const user = await userRepository.findById(decoded.sub, { populate: 'role' });
   if (!user) return next(ApiError.unauthorized('This account no longer exists.'));
   if (!user.isActive) return next(ApiError.forbidden('This account has been deactivated.'));
+  // Sessions of former staff or customer accounts no longer work.
+  if (user.role?.name !== 'admin') return next(ApiError.unauthorized('Only the shop admin can sign in.'));
 
   if (user.passwordChangedAt) {
     const changedAtSeconds = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
@@ -41,7 +43,7 @@ const optionalAuthenticate = catchAsync(async (req, res, next) => {
   try {
     const decoded = verifyAccessToken(token);
     const user = await userRepository.findById(decoded.sub, { populate: 'role' });
-    if (user && user.isActive) req.user = user;
+    if (user && user.isActive && user.role?.name === 'admin') req.user = user;
   } catch {}
   next();
 });
@@ -64,11 +66,4 @@ function requireRole(...roleNames) {
   };
 }
 
-// Any role except customer, for things every staff member may do for themselves.
-function requireStaff(req, res, next) {
-  if (!req.user) return next(ApiError.unauthorized());
-  if (!req.user.role?.name || req.user.role.name === 'customer') return next(ApiError.forbidden());
-  next();
-}
-
-module.exports = { authenticate, optionalAuthenticate, authorize, requireRole, requireStaff };
+module.exports = { authenticate, optionalAuthenticate, authorize, requireRole };

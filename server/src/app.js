@@ -11,7 +11,6 @@ const { issueCsrfCookie, verifyCsrf } = require('./middlewares/csrf');
 
 const authRoutes = require('./routes/authRoutes');
 const publicRoutes = require('./routes/publicRoutes');
-const customerRoutes = require('./routes/customerRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
 
@@ -56,7 +55,6 @@ app.get('/health', (req, res) => res.status(200).json({ success: true, data: { s
 
 app.use(`${env.apiPrefix}/auth`, authRoutes);
 app.use(`${env.apiPrefix}`, publicRoutes);
-app.use(`${env.apiPrefix}`, customerRoutes);
 app.use(`${env.apiPrefix}/admin`, adminRoutes);
 
 // This backend is deployed as its own standalone Railway service, with the

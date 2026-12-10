@@ -24,9 +24,6 @@ export default function Barbers() {
             <h3>{localizedBarberName(b, lang)}</h3>
             {localizedBarberSpecialties(b, lang).length > 0 && <p style={{ fontSize: 13, color: 'var(--teal)', marginTop: 4 }}>{localizedBarberSpecialties(b, lang).join(' · ')}</p>}
             {localizedBarberBio(b, lang) && <p style={{ fontSize: 13, marginTop: 7 }}>{localizedBarberBio(b, lang)}</p>}
-            {b.stats?.ratingCount > 0 && (
-              <p style={{ fontSize: 13, marginTop: 6 }}>★ {b.stats.averageRating.toFixed(1)} ({b.stats.ratingCount})</p>
-            )}
           </Link>
         ))}
       </div>

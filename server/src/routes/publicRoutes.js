@@ -1,15 +1,14 @@
 const express = require('express');
 const validate = require('../middlewares/validate');
-const { authenticate } = require('../middlewares/auth');
+const { authLimiter, bookingLimiter } = require('../middlewares/security');
 
 const settingsController = require('../controllers/settingsController');
 const barberController = require('../controllers/barberController');
 const catalogController = require('../controllers/catalogController');
 const productController = require('../controllers/productController');
 const appointmentController = require('../controllers/appointmentController');
-const reviewController = require('../controllers/reviewController');
 
-const { createAppointmentSchema, reviewSchema } = require('../validators/appointmentValidators');
+const { createAppointmentSchema, lookupByPhoneSchema, cancelByPhoneSchema } = require('../validators/appointmentValidators');
 
 const router = express.Router();
 
@@ -30,20 +29,17 @@ router.get('/categories', catalogController.listPublicCategories);
 router.get('/services', catalogController.listPublicServices);
 router.get('/barbers', barberController.listPublic);
 router.get('/barbers/:id', barberController.getPublicProfile);
-router.get('/barbers/:barberId/reviews', reviewController.listForBarber);
 router.get('/products', productController.listPublic);
 
 router.get('/availability', appointmentController.monthAvailabilityOverview);
 router.get('/availability/:date', appointmentController.daySlots);
 router.get('/availability/:date/:time/barbers', appointmentController.availableBarbers);
 
-router.post(
-  '/appointments',
-  authenticate,
-  validate(createAppointmentSchema),
-  appointmentController.create
-);
+// Anyone can book. The limit stops one visitor from filling the calendar.
+router.post('/appointments', bookingLimiter, validate(createAppointmentSchema), appointmentController.create);
 
-router.post('/reviews', authenticate, validate(reviewSchema), reviewController.create);
+// "My bookings": a customer finds and cancels their upcoming bookings by phone.
+router.post('/appointments/lookup', authLimiter, validate(lookupByPhoneSchema), appointmentController.lookupByPhone);
+router.post('/appointments/:id/cancel', authLimiter, validate(cancelByPhoneSchema), appointmentController.cancelByPhone);
 
 module.exports = router;

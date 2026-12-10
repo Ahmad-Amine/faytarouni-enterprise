@@ -4,21 +4,17 @@ const {
   serviceRepository,
   businessHoursRepository,
   holidayRepository,
-  couponRepository,
   taxRepository,
-  userRepository,
   settingsRepository,
 } = require('../repositories');
 const ApiError = require('../utils/ApiError');
-const { APPOINTMENT_STATUS, APPOINTMENT_SOURCE, COUPON_TYPE } = require('../config/constants');
+const { APPOINTMENT_STATUS, APPOINTMENT_SOURCE } = require('../config/constants');
 const notificationService = require('./NotificationService');
-const emailService = require('./EmailService');
 const whatsappService = require('./WhatsAppService');
 const pushService = require('./PushService');
-const defaultTemplates = require('../emails/defaultTemplates');
 const auditService = require('./AuditService');
 const { withBookingMutex } = require('../utils/bookingMutex');
-const { normalizePhone, getCountryDial, isSupportedE164 } = require('../utils/phone');
+const { normalizePhone } = require('../utils/phone');
 const { formatTime, getTimeFormat } = require('../utils/timeFormat');
 const { getShopClock } = require('../utils/shopClock');
 
@@ -111,86 +107,21 @@ async function assertWithinBusinessHours(date, startTime, endTime, locationId) {
   }
 }
 
-async function computeTotals({ services, couponCode }) {
+async function computeTotals({ services }) {
   const subtotal = services.reduce((sum, s) => sum + s.price, 0);
-
-  let discount = 0;
-  let couponDoc = null;
-  if (couponCode) {
-    couponDoc = await couponRepository.findOne({ code: String(couponCode).toUpperCase(), isActive: true });
-    if (!couponDoc) throw ApiError.badRequest('Invalid or expired coupon code.');
-    if (couponDoc.expiresAt && couponDoc.expiresAt < new Date()) throw ApiError.badRequest('Coupon has expired.');
-    if (couponDoc.usageLimit !== null && couponDoc.usedCount >= couponDoc.usageLimit) {
-      throw ApiError.badRequest('Coupon usage limit reached.');
-    }
-    if (subtotal < couponDoc.minSpend) {
-      throw ApiError.badRequest(`Coupon requires a minimum spend of ${couponDoc.minSpend}.`);
-    }
-    discount = couponDoc.type === COUPON_TYPE.PERCENTAGE ? subtotal * (couponDoc.value / 100) : couponDoc.value;
-    discount = Math.min(discount, subtotal);
-  }
-
-  const taxableAmount = subtotal - discount;
   const activeTaxes = await taxRepository.find({ isActive: true, appliesToServices: true });
   const taxRate = activeTaxes.reduce((sum, t) => sum + t.rate, 0);
-  const tax = Number(((taxableAmount * taxRate) / 100).toFixed(2));
-
-  const total = Number((taxableAmount + tax).toFixed(2));
-  return { subtotal, discount, tax, total, couponDoc };
+  const tax = Number(((subtotal * taxRate) / 100).toFixed(2));
+  const total = Number((subtotal + tax).toFixed(2));
+  return { subtotal, discount: 0, tax, total };
 }
 
-async function reserveCouponUse(couponDoc) {
-  if (!couponDoc) return null;
-
-  const filter = { _id: couponDoc._id, isActive: true };
-  if (couponDoc.expiresAt) filter.expiresAt = { $gt: new Date() };
-  if (couponDoc.usageLimit !== null) filter.usedCount = { $lt: couponDoc.usageLimit };
-
-  const reserved = await couponRepository.model
-    .findOneAndUpdate(filter, { $inc: { usedCount: 1 } }, { new: true })
-    .exec();
-  if (!reserved) throw ApiError.badRequest('Coupon usage limit reached or coupon is no longer available.');
-  return reserved;
-}
-
-async function releaseCouponUse(couponId) {
-  if (!couponId) return;
-  await couponRepository.model.updateOne({ _id: couponId, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }).exec();
-}
-
+// Customers book without an account (source online); the admin adds walk-ins.
 async function createAppointment(input, actorUser = null) {
-  const { barberId, serviceIds, date, startTime, customerName, customerPhone, couponCode, source, locationId } = input;
+  const { barberId, serviceIds, date, startTime, customerName, customerPhone, source, locationId } = input;
   const appointmentSource = source || APPOINTMENT_SOURCE.ONLINE;
-
-  if (appointmentSource === APPOINTMENT_SOURCE.ONLINE && !actorUser) {
-    throw ApiError.unauthorized('Please sign in or create an account before booking.');
-  }
-  if (appointmentSource === APPOINTMENT_SOURCE.ONLINE && actorUser.approvalStatus !== 'approved') {
-    throw ApiError.forbidden(
-      actorUser.approvalStatus === 'rejected'
-        ? 'Your account was not approved for online booking. Please contact the shop.'
-        : 'Your account is waiting for approval from the shop. You can book once it is approved.'
-    );
-  }
-
-  let resolvedUser = actorUser;
-  let resolvedCustomerName = customerName;
-  let resolvedCustomerPhone = customerPhone;
-
-  if (appointmentSource === APPOINTMENT_SOURCE.ONLINE) {
-    const accountPhone = normalizePhone(actorUser.phone);
-    const submittedPhone = normalizePhone(customerPhone);
-    if (!isSupportedE164(submittedPhone)) {
-      throw ApiError.badRequest('Phone number must include a supported country code.');
-    }
-    const accountDial = getCountryDial(accountPhone);
-    const submittedDial = getCountryDial(submittedPhone);
-    if (!accountDial || submittedDial !== accountDial) {
-      throw ApiError.badRequest('Use the same country code saved on your account.');
-    }
-    resolvedCustomerName = actorUser.name;
-    resolvedCustomerPhone = submittedPhone;
-  }
+  const resolvedCustomerName = customerName;
+  const resolvedCustomerPhone = normalizePhone(customerPhone);
 
   const barber = await barberRepository.findById(barberId);
   if (!barber || !barber.isActive) throw ApiError.notFound('Selected barber is not available.');
@@ -219,42 +150,33 @@ async function createAppointment(input, actorUser = null) {
   if (isBarberOnBreak(barber, day, timeToMinutes(startTime), timeToMinutes(endTime))) {
     throw ApiError.badRequest('This barber is on a break during part of that time.');
   }
-  const totals = await computeTotals({ services, couponCode });
+  const totals = await computeTotals({ services });
 
   const appointment = await withBookingMutex(lockKey, async () => {
     const overlap = await appointmentRepository.findOverlapping(barberId, day, startTime, endTime);
     if (overlap) throw ApiError.conflict('This barber is already booked for part of that time.');
 
-    let reservedCoupon = null;
-    try {
-      reservedCoupon = await reserveCouponUse(totals.couponDoc);
-      return await appointmentRepository.create({
-        customer: resolvedUser?._id || null,
-        customerName: resolvedCustomerName,
-        customerPhone: resolvedCustomerPhone,
-        barber: barberId,
-        location: locationId || null,
-        date: day,
-        startTime,
-        endTime,
-        services: services.map((s) => ({
-          service: s._id,
-          name: s.name,
-          price: s.price,
-          durationMinutes: s.durationMinutes,
-        })),
-        subtotal: totals.subtotal,
-        discount: totals.discount,
-        tax: totals.tax,
-        total: totals.total,
-        coupon: reservedCoupon?._id || null,
-        source: appointmentSource,
-        createdByAdmin: appointmentSource !== APPOINTMENT_SOURCE.ONLINE ? actorUser?._id : null,
-      });
-    } catch (err) {
-      if (reservedCoupon) await releaseCouponUse(reservedCoupon._id).catch(() => {});
-      throw err;
-    }
+    return appointmentRepository.create({
+      customerName: resolvedCustomerName,
+      customerPhone: resolvedCustomerPhone,
+      barber: barberId,
+      location: locationId || null,
+      date: day,
+      startTime,
+      endTime,
+      services: services.map((s) => ({
+        service: s._id,
+        name: s.name,
+        price: s.price,
+        durationMinutes: s.durationMinutes,
+      })),
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      tax: totals.tax,
+      total: totals.total,
+      source: appointmentSource,
+      createdByAdmin: appointmentSource !== APPOINTMENT_SOURCE.ONLINE ? actorUser?._id : null,
+    });
   });
 
   const timeFormat = await getTimeFormat();
@@ -266,10 +188,9 @@ async function createAppointment(input, actorUser = null) {
     `/admin/appointments?date=${day.toISOString().slice(0, 10)}`
   );
 
-  // Staff entered walk-ins themselves, so only online bookings alert the shop.
+  // The admin entered walk-ins themselves, so only online bookings alert the shop.
   if (appointmentSource === APPOINTMENT_SOURCE.ONLINE) {
     pushService.notifyAppointment('newBooking', {
-      barberUserId: barber.user,
       title: 'New booking',
       body: `${resolvedCustomerName}\n${formatCalendarDate(day)} at ${displayStartTime}\nwith ${barber.name}`,
       url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
@@ -284,39 +205,15 @@ async function createAppointment(input, actorUser = null) {
       .catch(() => {});
   }
 
-  const email = resolvedUser?.email;
-  if (email) {
-    emailService
-      .sendTemplateEmail(
-        email,
-        'appointment_confirmation',
-        {
-          name: resolvedCustomerName,
-          date: formatCalendarDate(day),
-          startTime: displayStartTime,
-          barberName: barber.name,
-          servicesList: services.map((s) => s.name).join(', '),
-          total: totals.total.toFixed(2),
-        },
-        defaultTemplates.appointmentConfirmation
-      )
-      .catch(() => {});
-  }
-
   return appointment;
 }
-function isOwnAppointment(appointment, actorUser) {
-  const customerId = appointment.customer?._id || appointment.customer;
-  return Boolean(customerId && actorUser && String(customerId) === String(actorUser._id));
-}
 
-// Staff are only told about changes a customer made; their own colleagues'
-// changes already show in the dashboard.
+// The admin is told about changes a customer made from "My bookings"; their
+// own changes already show in the dashboard.
 async function pushCustomerChange(title, appointment, barber) {
   const timeFormat = await getTimeFormat();
   const day = normalizeDay(appointment.date);
   await pushService.notifyAppointment('bookingChanged', {
-    barberUserId: barber?.user,
     title,
     body: `${appointment.customerName}\n${formatCalendarDate(day)} at ${formatTime(appointment.startTime, timeFormat)}${barber?.name ? `\nwith ${barber.name}` : ''}`,
     url: `/admin/appointments?date=${day.toISOString().slice(0, 10)}`,
@@ -325,12 +222,12 @@ async function pushCustomerChange(title, appointment, barber) {
 
 // Customers already know about changes they made themselves. Not awaited by
 // callers: a slow or failed WhatsApp send must not hold up the booking.
-async function notifyAppointmentWhatsApp(event, appointment, barberName, actorUser) {
-  if (isOwnAppointment(appointment, actorUser)) return;
+async function notifyAppointmentWhatsApp(event, appointment, barberName, { byCustomer = false } = {}) {
+  if (byCustomer) return;
 
   const timeFormat = await getTimeFormat();
   await whatsappService.notifyEvent(event, {
-    phone: appointment.customer?.phone || appointment.customerPhone,
+    phone: appointment.customerPhone,
     name: appointment.customerName,
     vars: {
       name: appointment.customerName,
@@ -348,7 +245,7 @@ const STATUS_WHATSAPP_EVENTS = {
 };
 
 async function changeStatus(appointmentId, status, actorUser, req, extra = {}) {
-  const appointment = await appointmentRepository.findById(appointmentId, { populate: 'barber customer' });
+  const appointment = await appointmentRepository.findById(appointmentId, { populate: 'barber' });
   if (!appointment) throw ApiError.notFound('Appointment not found.');
 
   const previousStatus = appointment.status;
@@ -374,38 +271,39 @@ async function changeStatus(appointmentId, status, actorUser, req, extra = {}) {
     changes: { from: previousStatus, to: status },
   });
 
-  if (appointment.customer) {
-    await notificationService.notifyCustomer(
-      appointment.customer._id || appointment.customer,
-      'appointment_status_changed',
-      `Your appointment on ${formatCalendarDate(appointment.date)} is now ${status}.`,
-      '/my-appointments'
-    );
-  }
+  const changed = previousStatus !== status;
+  const byCustomer = Boolean(extra.byCustomer);
 
-  if (status === APPOINTMENT_STATUS.CANCELED && previousStatus !== status && isOwnAppointment(appointment, actorUser)) {
+  if (status === APPOINTMENT_STATUS.CANCELED && changed && byCustomer) {
+    const timeFormat = await getTimeFormat();
+    await notificationService
+      .notifyAdmins(
+        'appointment_canceled',
+        `${appointment.customerName} canceled their booking on ${formatCalendarDate(appointment.date)} at ${formatTime(appointment.startTime, timeFormat)}.`,
+        `/admin/appointments?date=${normalizeDay(appointment.date).toISOString().slice(0, 10)}`
+      )
+      .catch(() => {});
     pushCustomerChange('Booking canceled', appointment, appointment.barber).catch(() => {});
   }
 
-  if (STATUS_WHATSAPP_EVENTS[status] && previousStatus !== status) {
-    notifyAppointmentWhatsApp(STATUS_WHATSAPP_EVENTS[status], appointment, appointment.barber?.name, actorUser).catch(() => {});
+  if (STATUS_WHATSAPP_EVENTS[status] && changed) {
+    notifyAppointmentWhatsApp(STATUS_WHATSAPP_EVENTS[status], appointment, appointment.barber?.name, { byCustomer }).catch(() => {});
   }
 
-  if (status === APPOINTMENT_STATUS.COMPLETED && previousStatus !== APPOINTMENT_STATUS.COMPLETED && appointment.customer) {
-    const customerId = appointment.customer._id || appointment.customer;
-    const updatedCustomer = await userRepository.updateById(customerId, { $inc: { appointmentsCount: 1 } });
-    if (updatedCustomer) {
-      const settings = await settingsRepository.findOne({ singleton: 'main' });
-      const threshold = settings?.loyaltyAppointmentThreshold || 0;
-      const newCount = updatedCustomer.appointmentsCount;
-      if (threshold > 0 && newCount % threshold === 0 && updatedCustomer.lastLoyaltyAlertCount !== newCount) {
-        await notificationService.notifyAdmins(
-          'loyalty_gift',
-          `${updatedCustomer.name} just completed ${newCount} appointments — consider sending them a loyalty gift!`,
-          `/admin/customers/${customerId}`,
-          customerId
-        );
-        await userRepository.updateById(customerId, { lastLoyaltyAlertCount: newCount });
+  // Customers have no account, so visits are counted by phone number.
+  if (status === APPOINTMENT_STATUS.COMPLETED && changed && appointment.customerPhone) {
+    const settings = await settingsRepository.findOne({ singleton: 'main' });
+    const threshold = settings?.loyaltyAppointmentThreshold || 0;
+    if (threshold > 0) {
+      const visits = await appointmentRepository.count({ customerPhone: appointment.customerPhone, status: APPOINTMENT_STATUS.COMPLETED });
+      if (visits % threshold === 0) {
+        await notificationService
+          .notifyAdmins(
+            'loyalty_gift',
+            `${appointment.customerName} just completed ${visits} appointments — consider sending them a loyalty gift!`,
+            `/admin/customers?search=${encodeURIComponent(appointment.customerPhone)}`
+          )
+          .catch(() => {});
       }
     }
   }
@@ -414,7 +312,7 @@ async function changeStatus(appointmentId, status, actorUser, req, extra = {}) {
 }
 
 async function setPaymentStatus(appointmentId, isPaid, actorUser, req, extra = {}) {
-  const appointment = await appointmentRepository.findById(appointmentId, { populate: 'barber customer' });
+  const appointment = await appointmentRepository.findById(appointmentId, { populate: 'barber' });
   if (!appointment) throw ApiError.notFound('Appointment not found.');
 
   const previousIsPaid = appointment.isPaid;
@@ -437,82 +335,19 @@ async function setPaymentStatus(appointmentId, isPaid, actorUser, req, extra = {
   return appointment;
 }
 
-async function cancelAppointment(appointmentId, reason, actorUser, req) {
-  return changeStatus(appointmentId, APPOINTMENT_STATUS.CANCELED, actorUser, req, { cancellationReason: reason });
+// From "My bookings": the customer is identified by their phone number only.
+async function cancelByCustomer(appointmentId, req) {
+  return changeStatus(appointmentId, APPOINTMENT_STATUS.CANCELED, null, req, {
+    cancellationReason: 'Canceled by the customer online.',
+    byCustomer: true,
+  });
 }
 
-async function rescheduleAppointment(appointmentId, { date, startTime }, actorUser, req) {
-  const original = await appointmentRepository.findById(appointmentId);
-  if (!original) throw ApiError.notFound('Appointment not found.');
-  if (![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(original.status)) {
-    throw ApiError.badRequest('Only pending or confirmed appointments can be rescheduled.');
-  }
-
-  if (isPastSlot(date, startTime, await getShopClock())) {
-    throw ApiError.badRequest('That time has already passed.');
-  }
-
-  const day = normalizeDay(date);
-  const totalDuration = timeToMinutes(original.endTime) - timeToMinutes(original.startTime);
-  const endTime = minutesToTime(timeToMinutes(startTime) + totalDuration);
-  await assertWithinBusinessHours(day, startTime, endTime, original.location);
-
-  const barber = await barberRepository.findById(original.barber);
-  if (barber && isBarberOnHoliday(barber, day)) {
-    throw ApiError.badRequest('This barber is not available on the selected date.');
-  }
-  if (barber && isBarberOnBreak(barber, day, timeToMinutes(startTime), timeToMinutes(endTime))) {
-    throw ApiError.badRequest('This barber is on a break during part of that time.');
-  }
-
-  const oldDayKey = normalizeDay(original.date).toISOString().slice(0, 10);
-  const newDayKey = day.toISOString().slice(0, 10);
-  const barberId = String(original.barber);
-  const keys = [...new Set([`barber:${barberId}:day:${oldDayKey}`, `barber:${barberId}:day:${newDayKey}`])].sort();
-
-  const runWithLocks = async (index, fn) => {
-    if (index >= keys.length) return fn();
-    return withBookingMutex(keys[index], () => runWithLocks(index + 1, fn));
-  };
-
-  const previous = { date: original.date, startTime: original.startTime, endTime: original.endTime };
-  const updated = await runWithLocks(0, async () => {
-    const fresh = await appointmentRepository.findById(appointmentId);
-    if (!fresh || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(fresh.status)) {
-      throw ApiError.conflict('This appointment changed while it was being rescheduled. Please refresh and try again.');
-    }
-
-    const overlap = await appointmentRepository.findOverlapping(fresh.barber, day, startTime, endTime, {
-      excludeId: fresh._id,
-    });
-    if (overlap) throw ApiError.conflict('This barber is already booked for part of that time.');
-
-    fresh.date = day;
-    fresh.startTime = startTime;
-    fresh.endTime = endTime;
-    await fresh.save();
-    return fresh;
-  });
-
-  await auditService.log(req, {
-    actor: actorUser,
-    action: 'appointment.rescheduled',
-    entityType: 'Appointment',
-    entityId: updated._id,
-    changes: { from: previous, to: { date: day, startTime, endTime } },
-  });
-
-  notifyAppointmentWhatsApp('appointment_rescheduled', updated, barber?.name, actorUser).catch(() => {});
-  if (isOwnAppointment(updated, actorUser)) pushCustomerChange('Booking moved', updated, barber).catch(() => {});
-
-  return updated;
-}
 module.exports = {
   createAppointment,
   changeStatus,
   setPaymentStatus,
-  cancelAppointment,
-  rescheduleAppointment,
+  cancelByCustomer,
   normalizeDay,
   timeToMinutes,
   minutesToTime,

@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { ALL_PERMISSIONS, WHATSAPP_EVENTS } = require('../config/constants');
+const { WHATSAPP_EVENTS } = require('../config/constants');
 const { isValidTimeZone } = require('../utils/shopClock');
 
 const httpsUrlOrEmpty = z.string().trim().refine((value) => {
@@ -28,14 +28,6 @@ const contactSchema = z.object({
   }
 });
 
-const roleSchema = z.object({
-  body: z.object({
-    name: z.string().trim().min(1, 'Name is required.'),
-    description: z.string().optional(),
-    permissions: z.array(z.enum(ALL_PERMISSIONS)).optional(),
-  }),
-});
-
 const settingsTextSchema = z.object({
   body: z.object({
     key: z.string().trim().min(1).max(80),
@@ -60,15 +52,6 @@ const settingsRulesSchema = z.object({
 const settingsContactsSchema = z.object({
   body: z.object({
     contacts: z.array(contactSchema).max(20),
-  }),
-});
-
-const emailTemplateSchema = z.object({
-  body: z.object({
-    key: z.string().trim().min(1),
-    subject: z.string().trim().min(1),
-    bodyHtml: z.string().trim().min(1),
-    description: z.string().optional(),
   }),
 });
 
@@ -104,11 +87,9 @@ const holidaySchema = z.object({
 });
 
 module.exports = {
-  roleSchema,
   settingsTextSchema,
   settingsRulesSchema,
   settingsContactsSchema,
-  emailTemplateSchema,
   whatsappTemplateSchema,
   businessHoursSchema,
   holidaySchema,

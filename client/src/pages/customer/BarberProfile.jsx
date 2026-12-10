@@ -15,8 +15,6 @@ export default function BarberProfile() {
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const { id } = useParams();
   const { data: barber, isLoading } = useQuery({ queryKey: ['barber', id], queryFn: () => catalogService.barber(id) });
-  const { data: reviews } = useQuery({ queryKey: ['barberReviews', id], queryFn: () => catalogService.barberReviews(id) });
-  const reviewList = reviews || [];
 
   if (isLoading) return <Spinner />;
   if (!barber) return <p className="container">{t('notFound.barber')}</p>;
@@ -33,9 +31,6 @@ export default function BarberProfile() {
         <div className="profile-avatar">{barber.photoUrl ? <img src={barber.photoUrl} alt={name} /> : <span>✂</span>}</div>
         <div>
           <h1 style={{ color: 'var(--accent)', fontSize: 32 }}>{name}</h1>
-          {barber.stats?.ratingCount > 0 && (
-            <p>★ {barber.stats.averageRating.toFixed(1)} · {t('reviews.count', { count: barber.stats.ratingCount })}</p>
-          )}
           {specialties.length > 0 && <p style={{ color: 'var(--teal)', marginTop: 4 }}>{specialties.join(' · ')}</p>}
           <p style={{ marginTop: 10, color: 'var(--brown-soft)' }}>{localizedBarberBio(barber, lang)}</p>
           {barberServices.length > 0 && (
@@ -65,25 +60,6 @@ export default function BarberProfile() {
         </div>
       )}
 
-      <h2 style={{ marginTop: 40, fontSize: 24 }}>
-        {t('reviews.title')}
-        {reviewList.length > 0 ? ` (${reviewList.length})` : ''}
-      </h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16 }}>
-        {reviewList.length ? (
-          reviewList.map((r) => (
-            <div key={r._id} className="card">
-              <p style={{ fontWeight: 700 }}>
-                {'★'.repeat(r.rating)}
-                {'☆'.repeat(5 - r.rating)} — {r.customer?.name}
-              </p>
-              {r.comment && <p style={{ marginTop: 6, fontSize: 14 }}>{r.comment}</p>}
-            </div>
-          ))
-        ) : (
-          <p style={{ color: 'var(--brown-soft)' }}>{t('reviews.none')}</p>
-        )}
-      </div>
     </div>
   );
 }

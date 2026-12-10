@@ -34,21 +34,8 @@ class AppointmentRepository extends BaseRepository {
     return this.model
       .find({ date, ...filter })
       .populate('barber', 'name photoUrl')
-      .populate('customer', 'name email phone')
       .sort({ startTime: 1 })
       .exec();
-  }
-
-  findForCustomer(customerId) {
-    return this.model
-      .find({ customer: customerId })
-      .populate('barber', 'name photoUrl')
-      .sort({ date: -1, startTime: -1 })
-      .exec();
-  }
-
-  countForCustomerInStatuses(customerId, statuses) {
-    return this.model.countDocuments({ customer: customerId, status: { $in: statuses } });
   }
 
   async monthOverview(start, end, extraFilter = {}) {
@@ -136,8 +123,9 @@ class AppointmentRepository extends BaseRepository {
 
   async customerRetention() {
     const result = await this.model.aggregate([
-      { $match: { status: APPOINTMENT_STATUS.COMPLETED, customer: { $ne: null } } },
-      { $group: { _id: '$customer', visits: { $sum: 1 } } },
+      // By phone number: customers book without an account.
+      { $match: { status: APPOINTMENT_STATUS.COMPLETED, customerPhone: { $nin: [null, ''] } } },
+      { $group: { _id: '$customerPhone', visits: { $sum: 1 } } },
       {
         $group: {
           _id: null,

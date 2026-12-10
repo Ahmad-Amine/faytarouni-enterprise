@@ -6,7 +6,6 @@ import { usePermission } from '../hooks/usePermission';
 import { useSocket } from '../hooks/useSocket';
 import { adminNotificationService, adminWhatsAppService } from '../services/adminService';
 import { PERMISSIONS } from '../utils/permissions';
-import WhatsAppButton from '../components/WhatsAppButton';
 
 export const NAV_GROUPS = [
   {
@@ -25,8 +24,7 @@ export const NAV_GROUPS = [
     label: 'People',
     items: [
       { to: '/admin/customers', label: 'Customers', permission: PERMISSIONS.CUSTOMERS_VIEW },
-      { to: '/admin/staff', label: 'Staff', permission: PERMISSIONS.STAFF_MANAGE },
-      { to: '/admin/reviews', label: 'Reviews', permission: PERMISSIONS.REPORTS_VIEW },
+      { to: '/admin/barbers', label: 'Barbers', permission: PERMISSIONS.STAFF_MANAGE },
     ],
   },
   {
@@ -54,7 +52,6 @@ export const NAV_GROUPS = [
   {
     label: 'Commerce',
     items: [
-      { to: '/admin/coupons', label: 'Coupons', permission: PERMISSIONS.COUPONS_MANAGE },
       { to: '/admin/taxes', label: 'Taxes', permission: PERMISSIONS.TAXES_MANAGE },
       { to: '/admin/locations', label: 'Locations', permission: PERMISSIONS.LOCATIONS_MANAGE },
     ],
@@ -66,12 +63,11 @@ export const NAV_GROUPS = [
   {
     label: 'System',
     items: [
-      { to: '/admin/roles', label: 'Roles & Permissions', permission: PERMISSIONS.ROLES_MANAGE },
       { to: '/admin/settings', label: 'Settings', permission: PERMISSIONS.SETTINGS_MANAGE },
-      { to: '/admin/email-templates', label: 'Email Templates', permission: PERMISSIONS.EMAIL_TEMPLATES_MANAGE },
       { to: '/admin/whatsapp-templates', label: 'WhatsApp Templates', permission: PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE },
       { to: '/admin/audit-logs', label: 'Audit Logs', permission: PERMISSIONS.AUDIT_LOGS_VIEW },
       { to: '/admin/backups', label: 'Backups', permission: PERMISSIONS.BACKUPS_MANAGE },
+      { to: '/admin/account', label: 'My Account' },
     ],
   },
 ];
@@ -206,28 +202,19 @@ export default function AdminLayout() {
                 {notifications.length === 0 && <p style={{ fontSize: 13, color: 'var(--brown-soft)' }}>No notifications yet.</p>}
                 {notifications.map((n) => (
                   <div key={n._id} style={{ padding: '8px 0', borderTop: '1px solid #ecdfc2', fontSize: 13 }}>
-                    <p>{n.message}</p>
-                    {n.type === 'loyalty_gift' && n.user?.phone && (
-                      <WhatsAppButton
-                        phone={n.user.phone}
-                        vars={{ name: n.user.name }}
-                        fallbackMessage={`Hi ${n.user.name}, thank you for being such a loyal customer! As a small thank-you from us, you have a gift waiting for you on your next visit.`}
-                        label="🎁 WhatsApp"
-                        style={{ marginTop: 6 }}
-                      />
-                    )}
+                    {n.link ? <Link to={n.link} onClick={() => setBellOpen(false)}>{n.message}</Link> : <p>{n.message}</p>}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>{user?.name}</span>
+          <Link to="/admin/account" style={{ fontSize: 14, fontWeight: 600 }}>{user?.name}</Link>
           <button
             type="button"
             className="btn btn-outline btn-sm"
             onClick={async () => {
               await logout();
-              navigate('/');
+              navigate('/admin/login');
             }}
           >
             Sign out

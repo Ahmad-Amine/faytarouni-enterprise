@@ -11,8 +11,7 @@ const Barber = require('../models/Barber');
 const { BusinessHours } = require('../models/Schedule');
 const { Product, Supplier } = require('../models/Inventory');
 const { Tax } = require('../models/Commerce');
-const { Settings, EmailTemplate } = require('../models/System');
-const defaultTemplates = require('../emails/defaultTemplates');
+const { Settings } = require('../models/System');
 const logger = require('../utils/logger');
 const { SETUP_VERSION, grantWhatsAppPermissions, ensureWhatsAppTemplates } = require('./whatsappSetup');
 
@@ -31,7 +30,7 @@ async function seed() {
   for (const r of DEFAULT_ROLES) {
     let role = await Role.findOne({ name: r.name });
     if (!role) {
-      role = await Role.create({ ...r, isSystem: r.name === 'customer' || r.name === 'admin' });
+      role = await Role.create({ ...r, isSystem: true });
     }
     roleDocs[r.name] = role;
   }
@@ -46,7 +45,6 @@ async function seed() {
       phone: env.admin.phone,
       password: env.admin.password,
       role: roleDocs.admin._id,
-      isEmailVerified: true,
     });
     logger.info(`[seed] created admin account: ${env.admin.email}`);
   }
@@ -133,7 +131,6 @@ async function seed() {
       whatsappSetupVersion: SETUP_VERSION,
       businessName: 'Faytarouni Barbershop',
       logoUrl: '',
-      whatsappAdminNumber: env.admin.phone,
       contacts: [
         { type: 'whatsapp', label: 'WhatsApp', value: env.admin.phone },
         { type: 'instagram', label: 'Instagram', value: 'https://instagram.com/faytarouni' },
@@ -152,19 +149,6 @@ async function seed() {
       ]),
     });
   }
-
-  const templateSeeds = [
-    { key: 'email_verification', ...defaultTemplates.emailVerification, description: 'Sent on signup.' },
-    { key: 'password_reset', ...defaultTemplates.passwordReset, description: 'Sent on forgot-password.' },
-    { key: 'appointment_confirmation', ...defaultTemplates.appointmentConfirmation, description: 'Sent after booking.' },
-    { key: 'appointment_reminder', ...defaultTemplates.appointmentStatusChanged, description: 'Sent the day before.' },
-  ];
-  for (const t of templateSeeds) {
-    const exists = await EmailTemplate.findOne({ key: t.key });
-    if (!exists)
-      await EmailTemplate.create(t);
-  }
-  logger.info('[seed] email templates ensured');
 
   await ensureWhatsAppTemplates();
   logger.info('[seed] whatsapp templates ensured');

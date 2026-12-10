@@ -6,7 +6,7 @@ import { adminPushService } from '../../services/adminService';
 import { Spinner, ErrorBanner } from '../../components/Feedback';
 import { pushToast } from '../../store/slices/uiSlice';
 
-const PREFS = ['newBooking', 'bookingChanged', 'onlyMine'];
+const PREFS = ['newBooking', 'bookingChanged'];
 
 const isSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -53,7 +53,7 @@ export default function PhoneNotifications() {
       try {
         const registration = await navigator.serviceWorker.ready;
         const existing = await registration.pushManager.getSubscription();
-        // The server only knows this device if this staff member turned it on.
+        // The server only knows this device if the admin turned it on here.
         const saved = existing ? await adminPushService.current(existing.endpoint) : null;
         if (active && saved) {
           setSubscription(existing);

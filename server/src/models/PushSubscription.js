@@ -13,9 +13,8 @@ const pushSubscriptionSchema = new mongoose.Schema(
     userAgent: { type: String, default: '', maxlength: 300 },
     prefs: {
       newBooking: { type: Boolean, default: true },
+      // A customer canceled from "My bookings".
       bookingChanged: { type: Boolean, default: true },
-      // For barbers: only appointments booked with them.
-      onlyMine: { type: Boolean, default: false },
     },
   },
   { timestamps: true }

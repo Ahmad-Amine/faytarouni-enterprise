@@ -4,8 +4,7 @@ const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const { toWaId } = require('../utils/phone');
 const { getIO, WHATSAPP_INBOX_ROOM } = require('../socket');
-const User = require('../models/User');
-const Role = require('../models/Role');
+const Barber = require('../models/Barber');
 const { Settings, WhatsAppTemplate } = require('../models/System');
 const { WhatsAppConversation, WhatsAppMessage, StaffBroadcast } = require('../models/WhatsApp');
 
@@ -117,22 +116,16 @@ function serializeConversation(conversation) {
   return { ...plain, windowOpen: isWindowOpen(plain) };
 }
 
-function findUserByWaId(waId) {
-  return User.findOne({ phone: { $in: [`+${waId}`, waId] } });
-}
-
-async function getOrCreateConversation(waId, { name = '', user = null } = {}) {
-  const linkedUser = user || (await findUserByWaId(waId));
+// Customers have no accounts, so a conversation is just a phone number with
+// the best name known for it: from a booking, a barber profile or WhatsApp.
+async function getOrCreateConversation(waId, { name = '' } = {}) {
   const conversation = await WhatsAppConversation.findOneAndUpdate(
     { waId },
-    { $setOnInsert: { waId, user: linkedUser?._id || null, displayName: linkedUser?.name || name || waId } },
+    { $setOnInsert: { waId, displayName: name || waId } },
     { upsert: true, new: true }
   );
-
-  // Covers someone who messaged the shop first and registered later.
-  if (!conversation.user && linkedUser) {
-    conversation.user = linkedUser._id;
-    conversation.displayName = linkedUser.name;
+  if (name && conversation.displayName === waId) {
+    conversation.displayName = name;
     await conversation.save();
   }
   return conversation;
@@ -188,11 +181,7 @@ function assertWindowOpen(conversation) {
 }
 
 async function loadConversation(id) {
-  const conversation = await WhatsAppConversation.findById(id).populate({
-    path: 'user',
-    select: 'name whatsappOptIn role',
-    populate: { path: 'role', select: 'name' },
-  });
+  const conversation = await WhatsAppConversation.findById(id);
   if (!conversation) throw ApiError.notFound('Conversation not found.');
   return conversation;
 }
@@ -210,17 +199,15 @@ function placeholders(body) {
   return [...new Set([...body.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]))];
 }
 
-// Customers need to have agreed or to have contacted the shop themselves.
-// Staff are reached for work, so their consent is handled outside the app.
+// Templates only go to people who have messaged the shop themselves.
 function canReceiveTemplate(conversation) {
-  if (conversation.user?.whatsappOptIn || conversation.lastInboundAt) return true;
-  return Boolean(conversation.user?.role && conversation.user.role.name !== 'customer');
+  return Boolean(conversation.lastInboundAt);
 }
 
 async function dispatchTemplate(conversation, template, vars, fields) {
   const settings = await Settings.findOne().lean();
   const values = {
-    name: conversation.user?.name || conversation.displayName,
+    name: conversation.displayName,
     businessName: settings?.businessName || '',
     ...vars,
   };
@@ -245,7 +232,7 @@ async function sendTemplate(conversationId, { templateId, vars = {} }, actor) {
   const conversation = await loadConversation(conversationId);
   if (conversation.optedOut) throw ApiError.conflict('This contact has opted out of WhatsApp messages.');
   if (!canReceiveTemplate(conversation)) {
-    throw ApiError.conflict('This customer has not agreed to receive WhatsApp messages.');
+    throw ApiError.conflict('Templates can only be sent to someone who has messaged the shop on WhatsApp first.');
   }
 
   const template = await WhatsAppTemplate.findById(templateId);
@@ -401,12 +388,6 @@ async function applyConsentKeyword(conversation, text) {
   if (!stop && !START_WORDS.has(word)) return;
 
   await WhatsAppConversation.updateOne({ _id: conversation._id }, { optedOut: stop });
-  if (conversation.user) {
-    await User.updateOne(
-      { _id: conversation.user },
-      { whatsappOptIn: !stop, whatsappOptInAt: stop ? null : new Date() }
-    );
-  }
 }
 
 async function recordInbound(message, contacts) {
@@ -529,38 +510,35 @@ async function runBroadcast(broadcast, conversations, actor) {
   }
 }
 
-async function createStaffBroadcast({ message, roleIds }, actor) {
+// Staff are the barbers on the Barbers page; they have no accounts, so their
+// WhatsApp number lives on the barber profile.
+async function createStaffBroadcast({ message, barberIds }, actor) {
   assertConfigured();
 
-  const roleFilter = { name: { $ne: 'customer' } };
-  if (roleIds?.length) roleFilter._id = { $in: roleIds };
-  const roles = await Role.find(roleFilter).select('_id');
-  const staff = await User.find({
-    role: { $in: roles.map((role) => role._id) },
-    isActive: true,
-    _id: { $ne: actor._id },
-  });
+  const filter = { isActive: true };
+  if (barberIds?.length) filter._id = { $in: barberIds };
+  const barbers = await Barber.find(filter).select('name phone');
 
   const conversations = [];
   const skipped = [];
-  for (const user of staff) {
-    const waId = toWaId(user.phone);
+  for (const barber of barbers) {
+    const waId = toWaId(barber.phone);
     if (!waId) {
-      skipped.push({ user: user._id, name: user.name, reason: 'invalid_phone' });
+      skipped.push({ barber: barber._id, name: barber.name, reason: barber.phone ? 'invalid_phone' : 'no_phone' });
       continue;
     }
-    const conversation = await getOrCreateConversation(waId, { user });
+    const conversation = await getOrCreateConversation(waId, { name: barber.name });
     if (conversation.optedOut) {
-      skipped.push({ user: user._id, name: user.name, reason: 'opted_out' });
+      skipped.push({ barber: barber._id, name: barber.name, reason: 'opted_out' });
       continue;
     }
     conversations.push(conversation);
   }
-  if (conversations.length === 0) throw ApiError.badRequest('No staff member can receive this message.');
+  if (conversations.length === 0) throw ApiError.badRequest('No barber can receive this message. Add their WhatsApp numbers on the Barbers page.');
 
   const broadcast = await StaffBroadcast.create({
     message,
-    roles: roleIds || [],
+    barbers: barberIds || [],
     sender: actor._id,
     senderName: actor.name,
     recipientCount: conversations.length,

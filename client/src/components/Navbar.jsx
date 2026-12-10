@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../hooks/useAuth';
 import { useSiteSettings, useContentText } from '../hooks/useSiteSettings';
 import LanguageToggle from './LanguageToggle';
 
 const linkClass = ({ isActive }) => (isActive ? 'active' : '');
 
+// Customers have no accounts: the menu offers booking and "My bookings".
+// The admin signs in at /admin/login, which isn't linked from here.
 export default function Navbar() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
-  const { user, isAuthenticated, logout, permissions } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const { data: settings } = useSiteSettings();
   const brandName = useContentText(settings, 'brand_name', settings?.businessName || 'Faytarouni', lang);
@@ -29,14 +28,12 @@ export default function Navbar() {
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
-  const showDashboardLink = permissions.length > 0;
   const navLinks = (
     <>
       <NavLink to="/" end className={linkClass}>{t('nav.home')}</NavLink>
       <NavLink to="/barbers" className={linkClass}>{t('nav.barbers')}</NavLink>
       <NavLink to="/shop" className={linkClass}>{t('nav.shop')}</NavLink>
-      {isAuthenticated && <NavLink to="/my-appointments" className={linkClass}>{t('nav.myAppointments')}</NavLink>}
-      {showDashboardLink && <NavLink to="/admin" className={linkClass}>{t('nav.dashboard')}</NavLink>}
+      <NavLink to="/my-bookings" className={linkClass}>{t('nav.myBookings')}</NavLink>
     </>
   );
 
@@ -51,7 +48,6 @@ export default function Navbar() {
 
         <div className="nav-actions emerald-nav-actions">
           <div className="nav-language-desktop"><LanguageToggle /></div>
-          {isAuthenticated && <Link to="/profile" className="nav-user-name">{user?.name?.split(' ')[0]}</Link>}
           <button
             type="button"
             className="emerald-pill emerald-top-menu"
@@ -69,14 +65,7 @@ export default function Navbar() {
           {navLinks}
           <div className="mobile-nav-tools emerald-mobile-tools">
             <LanguageToggle />
-            {isAuthenticated ? (
-              <>
-                <Link to="/profile" className="emerald-outline-pill">{user?.name?.split(' ')[0]}</Link>
-                <button type="button" className="emerald-outline-pill" onClick={async () => { await logout(); navigate('/'); }}>{t('nav.signOut')}</button>
-              </>
-            ) : (
-              <Link to="/login" className="emerald-outline-pill">{t('nav.signIn')}</Link>
-            )}
+            <Link to="/book" className="emerald-outline-pill">{t('nav.book')}</Link>
           </div>
         </nav>
       )}

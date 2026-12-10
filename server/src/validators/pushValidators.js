@@ -4,7 +4,6 @@ const prefsSchema = z
   .object({
     newBooking: z.boolean(),
     bookingChanged: z.boolean(),
-    onlyMine: z.boolean(),
   })
   .partial()
   .strict();

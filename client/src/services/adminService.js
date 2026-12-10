@@ -9,24 +9,9 @@ export const adminAppointmentService = {
   createWalkIn: (payload) => api.post('/admin/appointments/walk-in', payload).then((r) => r.data.data),
 };
 
+// Customers have no accounts: one row per phone number that has booked.
 export const adminCustomerService = {
   list: (params) => api.get('/admin/customers', { params }).then((r) => r.data),
-  getOne: (id) => api.get(`/admin/customers/${id}`).then((r) => r.data.data),
-  setActive: (id, isActive) => api.patch(`/admin/customers/${id}/active`, { isActive }).then((r) => r.data.data),
-  setApproval: (id, status) => api.patch(`/admin/customers/${id}/approval`, { status }).then((r) => r.data.data),
-  setPassword: (id, newPassword) => api.patch(`/admin/customers/${id}/password`, { newPassword }),
-};
-
-export const adminStaffService = {
-  list: (params) => api.get('/admin/staff', { params }).then((r) => r.data),
-  assignRole: (id, roleId) => api.patch(`/admin/staff/${id}/role`, { roleId }).then((r) => r.data.data),
-  searchUsers: (search) => api.get('/admin/users/search', { params: { search, limit: 10 } }).then((r) => r.data),
-  getBarberProfile: (userId) => api.get(`/admin/barbers/by-user/${userId}`).then((r) => r.data.data),
-};
-
-export const adminReviewService = {
-  list: (params) => api.get('/admin/reviews', { params }).then((r) => r.data),
-  setPublished: (id, isPublished) => api.patch(`/admin/reviews/${id}/publish`, { isPublished }).then((r) => r.data.data),
 };
 
 export const adminProductSaleService = {

@@ -1,3 +1,8 @@
+// Search text is matched literally, so a phone number like +961... works.
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function parseListQuery(
   query,
   { searchableFields = [], defaultSort = '-createdAt', maxLimit = 100 } = {}
@@ -10,7 +15,7 @@ function parseListQuery(
 
   let searchFilter = {};
   if (query.search && searchableFields.length > 0) {
-    const re = new RegExp(String(query.search).trim(), 'i');
+    const re = new RegExp(escapeRegExp(String(query.search).trim().slice(0, 100)), 'i');
     searchFilter = { $or: searchableFields.map((field) => ({ [field]: re })) };
   }
 
@@ -26,4 +31,4 @@ function buildMeta({ page, limit, total }) {
   };
 }
 
-module.exports = { parseListQuery, buildMeta };
+module.exports = { parseListQuery, buildMeta, escapeRegExp };

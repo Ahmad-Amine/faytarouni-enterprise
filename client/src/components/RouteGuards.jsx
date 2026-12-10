@@ -10,7 +10,7 @@ export function RequireAuth({ children }) {
   const location = useLocation();
 
   if (status === 'idle' || status === 'loading') return <Spinner />;
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
   return children;
 }
 
@@ -21,7 +21,7 @@ export function RequirePermission({ permission, children }) {
   const location = useLocation();
 
   if (status === 'idle' || status === 'loading') return <Spinner />;
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
   if (!allowed) return <Navigate to="/admin" replace />;
   return children;
 }

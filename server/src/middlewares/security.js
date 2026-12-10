@@ -45,4 +45,14 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many attempts. Please try again later.' },
 });
 
-module.exports = { applySecurity, globalLimiter, authLimiter };
+// Bookings need no account, so each visitor gets a small hourly allowance.
+const bookingLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => req.clientIp,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many bookings from this device. Please try again later or contact the shop.' },
+});
+
+module.exports = { applySecurity, globalLimiter, authLimiter, bookingLimiter };

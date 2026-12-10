@@ -1,11 +1,10 @@
 const express = require('express');
 const validate = require('../middlewares/validate');
-const { authenticate, authorize, requireStaff } = require('../middlewares/auth');
+const { authenticate, authorize } = require('../middlewares/auth');
 const { PERMISSIONS } = require('../config/constants');
 
 const appointmentController = require('../controllers/appointmentController');
 const scheduleController = require('../controllers/scheduleController');
-const userController = require('../controllers/userController');
 const barberController = require('../controllers/barberController');
 const catalogController = require('../controllers/catalogController');
 const productController = require('../controllers/productController');
@@ -13,29 +12,23 @@ const productSaleController = require('../controllers/productSaleController');
 const supplierController = require('../controllers/supplierController');
 const purchaseOrderController = require('../controllers/purchaseOrderController');
 const commerceController = require('../controllers/commerceController');
-const roleController = require('../controllers/roleController');
 const settingsController = require('../controllers/settingsController');
-const emailTemplateController = require('../controllers/emailTemplateController');
 const whatsappTemplateController = require('../controllers/whatsappTemplateController');
 const notificationController = require('../controllers/notificationController');
 const auditLogController = require('../controllers/auditLogController');
 const backupController = require('../controllers/backupController');
 const reportController = require('../controllers/reportController');
-const reviewController = require('../controllers/reviewController');
 const whatsappController = require('../controllers/whatsappController');
 const pushController = require('../controllers/pushController');
 
-const { customerApprovalSchema } = require('../validators/authValidators');
 const { walkInSchema, statusChangeSchema, paymentStatusSchema } = require('../validators/appointmentValidators');
 const { categorySchema, serviceSchema, barberSchema } = require('../validators/catalogValidators');
 const { productSchema, supplierSchema, purchaseOrderSchema, productSaleSchema } = require('../validators/inventoryValidators');
-const { couponSchema, taxSchema, locationSchema } = require('../validators/commerceValidators');
+const { taxSchema, locationSchema } = require('../validators/commerceValidators');
 const {
-  roleSchema,
   settingsTextSchema,
   settingsRulesSchema,
   settingsContactsSchema,
-  emailTemplateSchema,
   whatsappTemplateSchema,
   businessHoursSchema,
   holidaySchema,
@@ -106,22 +99,9 @@ router.post(
 );
 router.delete('/schedule/holidays/:id', authorize(P.SCHEDULE_MANAGE), scheduleController.removeHoliday);
 
-router.get('/customers', authorize(P.CUSTOMERS_VIEW), userController.list);
-router.get('/customers/:id', authorize(P.CUSTOMERS_VIEW), userController.getOne);
-router.patch('/customers/:id/active', authorize(P.CUSTOMERS_MANAGE), userController.setActive);
-router.patch(
-  '/customers/:id/approval',
-  authorize(P.CUSTOMERS_MANAGE),
-  validate(customerApprovalSchema),
-  userController.setApproval
-);
-router.patch('/customers/:id/password', authorize(P.CUSTOMERS_MANAGE), userController.setPassword);
+// Customers don't have accounts; this list is built from their bookings.
+router.get('/customers', authorize(P.CUSTOMERS_VIEW), appointmentController.customers);
 
-router.get('/users/search', authorize(P.STAFF_MANAGE), userController.searchAny);
-router.get('/staff', authorize(P.STAFF_MANAGE), userController.listStaff);
-router.patch('/staff/:id/role', authorize(P.STAFF_MANAGE), userController.assignRole);
-
-router.get('/barbers/by-user/:userId', authorize(P.STAFF_MANAGE), barberController.getByUser);
 router.get('/barbers', authorize(P.STAFF_MANAGE), barberController.list);
 router.post('/barbers', authorize(P.STAFF_MANAGE), validate(barberSchema), barberController.create);
 router.patch('/barbers/:id', authorize(P.STAFF_MANAGE), validate(barberSchema), barberController.update);
@@ -141,9 +121,6 @@ router.get('/services', authorize(P.SERVICES_MANAGE), catalogController.serviceA
 router.post('/services', authorize(P.SERVICES_MANAGE), validate(serviceSchema), catalogController.serviceAdmin.create);
 router.patch('/services/:id', authorize(P.SERVICES_MANAGE), validate(serviceSchema), catalogController.serviceAdmin.update);
 router.delete('/services/:id', authorize(P.SERVICES_MANAGE), catalogController.serviceAdmin.remove);
-
-router.get('/reviews', authorize(P.REPORTS_VIEW), reviewController.adminList);
-router.patch('/reviews/:id/publish', authorize(P.REPORTS_VIEW), reviewController.setPublished);
 
 router.get('/products', authorize(P.PRODUCTS_MANAGE), productController.list);
 router.get('/products/low-stock', authorize(P.PRODUCTS_MANAGE), productController.lowStock);
@@ -178,11 +155,6 @@ router.patch('/purchase-orders/:id/order', authorize(P.PURCHASE_ORDERS_MANAGE), 
 router.patch('/purchase-orders/:id/receive', authorize(P.PURCHASE_ORDERS_MANAGE), purchaseOrderController.receive);
 router.patch('/purchase-orders/:id/cancel', authorize(P.PURCHASE_ORDERS_MANAGE), purchaseOrderController.cancel);
 
-router.get('/coupons', authorize(P.COUPONS_MANAGE), commerceController.couponAdmin.list);
-router.post('/coupons', authorize(P.COUPONS_MANAGE), validate(couponSchema), commerceController.couponAdmin.create);
-router.patch('/coupons/:id', authorize(P.COUPONS_MANAGE), validate(couponSchema), commerceController.couponAdmin.update);
-router.delete('/coupons/:id', authorize(P.COUPONS_MANAGE), commerceController.couponAdmin.remove);
-
 router.get('/taxes', authorize(P.TAXES_MANAGE), commerceController.taxAdmin.list);
 router.post('/taxes', authorize(P.TAXES_MANAGE), validate(taxSchema), commerceController.taxAdmin.create);
 router.patch('/taxes/:id', authorize(P.TAXES_MANAGE), validate(taxSchema), commerceController.taxAdmin.update);
@@ -193,26 +165,10 @@ router.post('/locations', authorize(P.LOCATIONS_MANAGE), validate(locationSchema
 router.patch('/locations/:id', authorize(P.LOCATIONS_MANAGE), validate(locationSchema), commerceController.locationAdmin.update);
 router.delete('/locations/:id', authorize(P.LOCATIONS_MANAGE), commerceController.locationAdmin.remove);
 
-router.get('/roles', authorize(P.ROLES_MANAGE), roleController.list);
-router.get('/permissions', authorize(P.ROLES_MANAGE), roleController.permissionsCatalog);
-router.post('/roles', authorize(P.ROLES_MANAGE), validate(roleSchema), roleController.create);
-router.patch('/roles/:id', authorize(P.ROLES_MANAGE), validate(roleSchema), roleController.update);
-router.delete('/roles/:id', authorize(P.ROLES_MANAGE), roleController.remove);
-
 router.get('/settings', authorize(P.SETTINGS_MANAGE), settingsController.getAdmin);
 router.put('/settings/texts', authorize(P.SETTINGS_MANAGE), validate(settingsTextSchema), settingsController.updateText);
 router.put('/settings/rules', authorize(P.SETTINGS_MANAGE), validate(settingsRulesSchema), settingsController.updateRules);
 router.put('/settings/contacts', authorize(P.SETTINGS_MANAGE), validate(settingsContactsSchema), settingsController.updateContacts);
-
-router.get('/email-templates', authorize(P.EMAIL_TEMPLATES_MANAGE), emailTemplateController.list);
-router.post(
-  '/email-templates',
-  authorize(P.EMAIL_TEMPLATES_MANAGE),
-  validate(emailTemplateSchema),
-  emailTemplateController.create
-);
-router.patch('/email-templates/:id', authorize(P.EMAIL_TEMPLATES_MANAGE), validate(emailTemplateSchema), emailTemplateController.update);
-router.delete('/email-templates/:id', authorize(P.EMAIL_TEMPLATES_MANAGE), emailTemplateController.remove);
 
 router.get('/whatsapp-templates', authorize(P.WHATSAPP_TEMPLATES_MANAGE), whatsappTemplateController.list);
 router.post(
@@ -245,12 +201,12 @@ router.get('/whatsapp/media/:id', authorize(P.WHATSAPP_INBOX), whatsappControlle
 router.get('/whatsapp/broadcasts', authorize(P.STAFF_BROADCAST), whatsappController.listBroadcasts);
 router.post('/whatsapp/broadcasts', authorize(P.STAFF_BROADCAST), validate(staffBroadcastSchema), whatsappController.createBroadcast);
 
-// Phone notifications: every staff member manages the devices they own.
-router.get('/push/config', requireStaff, pushController.config);
-router.get('/push/subscription', requireStaff, validate(endpointQuerySchema), pushController.current);
-router.post('/push/subscription', requireStaff, validate(saveSubscriptionSchema), pushController.save);
-router.delete('/push/subscription', requireStaff, validate(endpointBodySchema), pushController.remove);
-router.post('/push/test', requireStaff, pushController.test);
+// Phone notifications for the admin's devices.
+router.get('/push/config', pushController.config);
+router.get('/push/subscription', validate(endpointQuerySchema), pushController.current);
+router.post('/push/subscription', validate(saveSubscriptionSchema), pushController.save);
+router.delete('/push/subscription', validate(endpointBodySchema), pushController.remove);
+router.post('/push/test', pushController.test);
 
 router.get('/notifications', authorize(P.NOTIFICATIONS_MANAGE), notificationController.listForAdmin);
 router.patch('/notifications/:id/read', authorize(P.NOTIFICATIONS_MANAGE), notificationController.markRead);
