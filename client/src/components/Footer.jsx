@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSiteSettings, useContentText } from '../hooks/useSiteSettings';
 import { socialLink, openWhatsAppPopup, CONTACT_ICONS } from '../utils/whatsapp';
+import { OPEN_GUIDE_EVENT } from './WelcomeGuide';
 
 export default function Footer() {
   const { t, i18n } = useTranslation();
@@ -58,7 +59,8 @@ export default function Footer() {
         )}
 
         <p style={{ marginTop: 14, fontSize: 12 }}>
-          © {new Date().getFullYear()} {settings?.businessName || 'Faytarouni Barbershop'} · <Link to="/privacy">{t('footer.privacy')}</Link>
+          © {new Date().getFullYear()} {settings?.businessName || 'Faytarouni Barbershop'} · <Link to="/privacy">{t('footer.privacy')}</Link> ·{' '}
+          <button type="button" className="footer-link-button" onClick={() => window.dispatchEvent(new Event(OPEN_GUIDE_EVENT))}>{t('guide.footerLink')}</button>
         </p>
       </div>
     </footer>

@@ -393,3 +393,22 @@
 .my-booking-time { color: var(--accent); font-weight: 600; margin-top: 2px; }
 .my-booking-confirm { margin-top: 12px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--danger); }
 .my-bookings-notice { margin-top: 16px; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(111, 224, 165, 0.12); color: var(--accent); }
+
+/* First-visit "how it works" guide */
+.welcome-guide-backdrop { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 10, 7, 0.72); backdrop-filter: blur(4px); }
+.welcome-guide { position: relative; width: min(100%, 520px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 28px 24px 22px; border: 1px solid var(--emerald-line); border-radius: 20px; background: var(--emerald-panel); color: var(--emerald-fg); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); }
+.welcome-guide h2 { margin: 0 32px 6px 0; font-size: 22px; line-height: 1.3; }
+[dir='rtl'] .welcome-guide h2 { margin: 0 0 6px 32px; }
+.welcome-guide-intro { margin: 0 0 18px; color: var(--emerald-muted); }
+.welcome-guide-close { position: absolute; top: 14px; inset-inline-end: 14px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(241, 246, 242, 0.08); color: var(--emerald-fg); font-size: 20px; line-height: 1; cursor: pointer; }
+.welcome-guide-close:hover { background: rgba(241, 246, 242, 0.16); }
+.welcome-guide-steps { display: flex; flex-direction: column; gap: 14px; margin: 0 0 22px; padding: 0; list-style: none; }
+.welcome-guide-steps li { display: flex; align-items: flex-start; gap: 12px; }
+.welcome-guide-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(111, 224, 165, 0.12); font-size: 19px; }
+.welcome-guide-text { display: block; margin-top: 2px; color: var(--emerald-muted); font-size: 14px; line-height: 1.5; }
+.welcome-guide-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.footer-link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+@media (max-width: 520px) {
+  .welcome-guide { padding: 24px 18px 18px; }
+  .welcome-guide-actions .btn { flex: 1; }
+}

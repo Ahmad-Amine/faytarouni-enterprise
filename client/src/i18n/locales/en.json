@@ -256,5 +256,31 @@
     "rejected": "Rejected",
     "completed": "Completed",
     "no_show": "No-show"
+  },
+  "guide": {
+    "footerLink": "How to book",
+    "title": "Welcome to Faytarouni Barbershop",
+    "intro": "Booking takes less than a minute, and you don't need an account. Here's how it works:",
+    "steps": {
+      "book": {
+        "title": "Book",
+        "body": "Tap Book, choose a day, your services, a time and your barber, then enter your first and last name and your phone number."
+      },
+      "confirm": {
+        "title": "Wait for confirmation",
+        "body": "The shop confirms your booking. If you have messaged us on WhatsApp before, the confirmation also arrives there."
+      },
+      "myBookings": {
+        "title": "See or cancel your bookings",
+        "body": "Open \"My bookings\" from the menu and enter the same phone number to see your upcoming bookings or cancel one."
+      },
+      "whatsapp": {
+        "title": "Questions?",
+        "body": "Message us on WhatsApp using the button at the bottom of any page."
+      }
+    },
+    "gotIt": "Got it",
+    "bookNow": "Book now",
+    "close": "Close"
   }
 }

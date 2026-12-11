@@ -12,7 +12,8 @@
     "retention:run": "node src/utils/runRetention.js",
     "whatsapp:templates": "node src/utils/createWhatsAppTemplates.js",
     "accounts:cleanup": "node src/utils/removeCustomerAccounts.js",
-    "admin:password": "node src/utils/setAdminPassword.js"
+    "admin:password": "node src/utils/setAdminPassword.js",
+    "data:reset-test": "node src/utils/resetTestData.js"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",

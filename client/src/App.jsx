@@ -5,6 +5,7 @@ import { useSiteSettings } from './hooks/useSiteSettings';
 import ErrorBoundary from './components/ErrorBoundary';
 import ToastContainer from './components/ToastContainer';
 import SplashIntro from './components/SplashIntro';
+import WelcomeGuide from './components/WelcomeGuide';
 import { Routes, Route } from 'react-router-dom';
 import { RequireAuth, RequirePermission } from './components/RouteGuards';
 import { PERMISSIONS } from './utils/permissions';
@@ -59,6 +60,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       {showSplash && <SplashIntro onDone={finishSplash} />}
+      {!showSplash && <WelcomeGuide />}
       <Routes>
         <Route element={<CustomerLayout />}>
           <Route path="/" element={<Home />} />
