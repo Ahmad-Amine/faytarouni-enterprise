@@ -10,6 +10,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
+const describeDatabase = require('./describeDatabase');
 const Appointment = require('../models/Appointment');
 const AppointmentArchive = require('../models/AppointmentArchive');
 const BookingMutex = require('../models/BookingMutex');
@@ -34,30 +35,36 @@ const TO_DELETE = [
 
 const EMPTY_STATS = { completedAppointments: 0, totalRevenue: 0, averageRating: 0, ratingCount: 0 };
 
-async function main() {
-  await connectDB();
-
+// Counts what would go; deletes it only with { confirm: true }. Also used by
+// the one-time startup cleanup (utils/oneTimeCleanup.js).
+async function resetTestData({ confirm: apply = false } = {}) {
   const plan = {};
   for (const [label, Model] of TO_DELETE) plan[label] = await Model.countDocuments();
   plan['Barber counters to reset'] = await Barber.countDocuments();
-
-  console.log(confirm ? 'Deleting:' : 'Dry run. Would delete:');
-  console.table(plan);
-  console.log('Kept: barbers, services, categories, products (stock unchanged), suppliers, purchase orders, settings, hours, holidays, WhatsApp templates, the admin account.');
-
-  if (!confirm) {
-    console.log('\nNothing was changed. Download a backup, then run again with --confirm.');
-    return;
-  }
+  if (!apply) return plan;
 
   for (const [, Model] of TO_DELETE) await Model.deleteMany({});
   await Barber.updateMany({}, { $set: { stats: EMPTY_STATS } });
-  console.log('\nDone. The shop starts from a clean slate.');
+  return plan;
 }
 
-main()
-  .catch((err) => {
-    console.error(`Reset failed: ${err.message}`);
-    process.exitCode = 1;
-  })
-  .finally(() => mongoose.disconnect());
+async function main() {
+  await connectDB();
+  console.log(`Database: ${describeDatabase()}`);
+  const plan = await resetTestData({ confirm });
+  console.log(confirm ? 'Deleted:' : 'Dry run. Would delete:');
+  console.table(plan);
+  console.log('Kept: barbers, services, categories, products (stock unchanged), suppliers, purchase orders, settings, hours, holidays, WhatsApp templates, the admin account.');
+  console.log(confirm ? '\nDone. The shop starts from a clean slate.' : '\nNothing was changed. Download a backup, then run again with --confirm.');
+}
+
+if (require.main === module) {
+  main()
+    .catch((err) => {
+      console.error(`Reset failed: ${err.message}`);
+      process.exitCode = 1;
+    })
+    .finally(() => mongoose.disconnect());
+}
+
+module.exports = { resetTestData };

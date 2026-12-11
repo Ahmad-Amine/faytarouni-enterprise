@@ -6,6 +6,7 @@ const { initSocket } = require('./socket');
 const scheduleJobs = require('./jobs');
 const logger = require('./utils/logger');
 const { runWhatsAppSetup } = require('./utils/whatsappSetup');
+const { runOneTimeCleanup } = require('./utils/oneTimeCleanup');
 const PushSubscription = require('./models/PushSubscription');
 
 process.on('uncaughtException', (err) => {
@@ -16,6 +17,7 @@ process.on('uncaughtException', (err) => {
 (async () => {
   await connectDB();
   await runWhatsAppSetup();
+  await runOneTimeCleanup();
   // autoIndex is off in production, and the unique endpoint keeps one row per device.
   await PushSubscription.createIndexes().catch((err) => logger.error('[push] index build failed', { error: err.message }));
 

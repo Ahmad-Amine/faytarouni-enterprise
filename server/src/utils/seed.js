@@ -129,6 +129,7 @@ async function seed() {
     await Settings.create({
       singleton: 'main',
       whatsappSetupVersion: SETUP_VERSION,
+      testDataClearedAt: new Date(),
       businessName: 'Faytarouni Barbershop',
       logoUrl: '',
       contacts: [

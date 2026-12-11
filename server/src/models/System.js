@@ -12,6 +12,8 @@ const settingsSchema = new mongoose.Schema(
     loyaltyAppointmentThreshold: { type: Number, default: 10 },
     whatsappAdminNumber: { type: String, default: '' },
     whatsappSetupVersion: { type: Number, default: 0 },
+    // Set when the one-time test data cleanup ran (utils/oneTimeCleanup.js).
+    testDataClearedAt: { type: Date, default: null },
     contacts: {
       type: [
         new mongoose.Schema(

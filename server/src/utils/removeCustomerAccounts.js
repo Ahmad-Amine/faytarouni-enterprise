@@ -10,6 +10,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
+const describeDatabase = require('./describeDatabase');
 const Role = require('../models/Role');
 const User = require('../models/User');
 const Barber = require('../models/Barber');
@@ -21,8 +22,9 @@ const { WhatsAppConversation } = require('../models/WhatsApp');
 
 const confirm = process.argv.includes('--confirm');
 
-async function main() {
-  await connectDB();
+// Counts what would change; applies it only with { confirm: true }. Also used
+// by the one-time startup cleanup (utils/oneTimeCleanup.js).
+async function removeCustomerAccounts({ confirm: apply = false } = {}) {
   const db = mongoose.connection.db;
 
   const customerRole = await Role.findOne({ name: 'customer' });
@@ -52,13 +54,7 @@ async function main() {
     coupons: await count('coupons'),
     emailTemplates: await count('emailtemplates'),
   };
-  console.log(confirm ? 'Removing:' : 'Dry run. Would remove or change:');
-  console.table(plan);
-
-  if (!confirm) {
-    console.log('\nNothing was changed. Download a backup, then run again with --confirm.');
-    return;
-  }
+  if (!apply) return plan;
 
   for (const { barber, phone } of staffPhones) await Barber.updateOne({ _id: barber._id }, { phone });
   await Appointment.updateMany({ customer: { $in: customerIds } }, { customer: null });
@@ -70,12 +66,25 @@ async function main() {
   for (const name of ['reviews', 'coupons', 'emailtemplates']) {
     if (collections.has(name)) await db.collection(name).drop();
   }
-  console.log('\nDone.');
+  return plan;
 }
 
-main()
-  .catch((err) => {
-    console.error(`Cleanup failed: ${err.message}`);
-    process.exitCode = 1;
-  })
-  .finally(() => mongoose.disconnect());
+async function main() {
+  await connectDB();
+  console.log(`Database: ${describeDatabase()}`);
+  const plan = await removeCustomerAccounts({ confirm });
+  console.log(confirm ? 'Removed or changed:' : 'Dry run. Would remove or change:');
+  console.table(plan);
+  console.log(confirm ? '\nDone.' : '\nNothing was changed. Download a backup, then run again with --confirm.');
+}
+
+if (require.main === module) {
+  main()
+    .catch((err) => {
+      console.error(`Cleanup failed: ${err.message}`);
+      process.exitCode = 1;
+    })
+    .finally(() => mongoose.disconnect());
+}
+
+module.exports = { removeCustomerAccounts };
